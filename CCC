@@ -1,0 +1,2902 @@
+---@diagnostic disable: deprecated, undefined-global, lowercase-global, undefined-field
+
+--====== LIB ======--
+local ok, Rayfield = pcall(function()
+    return loadstring(game:HttpGet("https://sirius.menu/gen2"))()
+end)
+if not ok or not Rayfield then
+    warn("[Carnation] Rayfield Gen2 failed to load:", Rayfield)
+    return
+end
+
+--====== SERVICES / LOCALS ======--
+local Players           = game:GetService("Players")
+local RunService        = game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService       = game:GetService("HttpService")
+local TeleportService   = game:GetService("TeleportService")
+local Lighting          = game:GetService("Lighting")
+local VIM               = game:GetService("VirtualInputManager")
+
+local LP     = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+--====== THEMES ======--
+local function makeTheme(p)
+    return {
+        WindowColor        = p.bg,
+        ShadowColor        = p.shadow,
+        ContentColor       = p.text,
+        TitlingColor       = p.text,
+        ElementTextHoverColor = p.text,
+        TabColor           = p.tabText,
+        TabBackground      = p.tab,
+        TabStroke          = p.tabStroke,
+        ElementGradient    = p.element,
+        ElementStroke      = p.elementStroke,
+        ElementStrokeHover = p.accentStroke,
+        StatBackground     = p.element,
+        AccentColor        = p.accent,
+        AccentStroke       = p.accentStroke,
+        SliderBackground   = p.sliderBg,
+        SliderProgress     = p.sliderProg,
+        SliderStroke       = p.accentStroke,
+        SliderHandle       = p.text,
+        ToggleTrack        = p.toggleTrack,
+        ToggleKnobOff      = p.toggleOff,
+        DropdownHighlight  = p.dropdown,
+        FieldBackground    = p.field,
+        PlaceholderColor   = p.placeholder,
+    }
+end
+
+local C = Color3.fromRGB
+local customThemes = {
+    Blood = makeTheme({
+        text = C(255, 200, 200), bg = C(20, 0, 0), shadow = C(10, 0, 0),
+        tabText = C(255, 150, 150), tab = C(50, 10, 10), tabStroke = C(120, 10, 10),
+        element = C(40, 5, 5), elementStroke = C(120, 10, 10),
+        accent = C(200, 0, 0), accentStroke = C(255, 50, 50),
+        sliderBg = C(150, 0, 0), sliderProg = C(220, 0, 0),
+        toggleTrack = C(40, 0, 0), toggleOff = C(80, 0, 0),
+        dropdown = C(60, 0, 0), field = C(40, 0, 0), placeholder = C(255, 120, 120),
+    }),
+    Halloween = makeTheme({
+        text = C(255, 235, 200), bg = C(18, 18, 18), shadow = C(10, 10, 10),
+        tabText = C(255, 210, 160), tab = C(45, 25, 10), tabStroke = C(90, 50, 20),
+        element = C(28, 18, 10), elementStroke = C(90, 50, 20),
+        accent = C(255, 120, 0), accentStroke = C(255, 170, 60),
+        sliderBg = C(255, 120, 0), sliderProg = C(255, 150, 30),
+        toggleTrack = C(30, 18, 10), toggleOff = C(90, 90, 90),
+        dropdown = C(40, 25, 15), field = C(30, 18, 10), placeholder = C(200, 170, 130),
+    }),
+    Christmas = makeTheme({
+        text = C(250, 245, 235), bg = C(16, 38, 26), shadow = C(6, 16, 11),
+        tabText = C(255, 230, 180), tab = C(95, 20, 28), tabStroke = C(190, 150, 70),
+        element = C(28, 58, 40), elementStroke = C(190, 150, 70),
+        accent = C(200, 30, 45), accentStroke = C(255, 215, 120),
+        sliderBg = C(190, 150, 70), sliderProg = C(200, 30, 45),
+        toggleTrack = C(28, 58, 40), toggleOff = C(110, 120, 110),
+        dropdown = C(60, 30, 30), field = C(28, 58, 40), placeholder = C(200, 190, 160),
+    }),
+    ["The Middle"] = makeTheme({
+        text = C(232, 224, 245), bg = C(18, 12, 26), shadow = C(8, 5, 14),
+        tabText = C(205, 185, 240), tab = C(40, 24, 62), tabStroke = C(92, 60, 140),
+        element = C(30, 20, 46), elementStroke = C(92, 60, 140),
+        accent = C(138, 80, 210), accentStroke = C(185, 140, 255),
+        sliderBg = C(92, 60, 140), sliderProg = C(138, 80, 210),
+        toggleTrack = C(30, 20, 46), toggleOff = C(80, 72, 95),
+        dropdown = C(48, 30, 74), field = C(30, 20, 46), placeholder = C(160, 140, 190),
+    }),
+    ["Dihui Star"] = makeTheme({
+        text = C(240, 246, 255), bg = C(12, 18, 38), shadow = C(5, 8, 20),
+        tabText = C(200, 220, 255), tab = C(28, 44, 90), tabStroke = C(70, 110, 190),
+        element = C(22, 32, 64), elementStroke = C(70, 110, 190),
+        accent = C(60, 125, 235), accentStroke = C(190, 220, 255),
+        sliderBg = C(70, 110, 190), sliderProg = C(60, 125, 235),
+        toggleTrack = C(22, 32, 64), toggleOff = C(90, 100, 125),
+        dropdown = C(34, 52, 100), field = C(22, 32, 64), placeholder = C(150, 175, 215),
+    }),
+    Ryoshu = makeTheme({
+        text = C(245, 232, 225), bg = C(14, 12, 12), shadow = C(4, 3, 3),
+        tabText = C(235, 205, 160), tab = C(48, 10, 10), tabStroke = C(120, 28, 24),
+        element = C(30, 20, 20), elementStroke = C(120, 28, 24),
+        accent = C(207, 0, 0), accentStroke = C(220, 170, 80),
+        sliderBg = C(120, 28, 24), sliderProg = C(207, 0, 0),
+        toggleTrack = C(30, 20, 20), toggleOff = C(85, 75, 72),
+        dropdown = C(52, 18, 18), field = C(30, 20, 20), placeholder = C(170, 140, 125),
+    }),
+    ["The Ring"] = makeTheme({
+        text = C(250, 236, 240), bg = C(26, 14, 20), shadow = C(12, 6, 9),
+        tabText = C(245, 200, 215), tab = C(58, 24, 38), tabStroke = C(150, 55, 90),
+        element = C(42, 20, 30), elementStroke = C(150, 55, 90),
+        accent = C(225, 60, 120), accentStroke = C(255, 160, 195),
+        sliderBg = C(150, 55, 90), sliderProg = C(225, 60, 120),
+        toggleTrack = C(42, 20, 30), toggleOff = C(100, 80, 88),
+        dropdown = C(66, 30, 46), field = C(42, 20, 30), placeholder = C(190, 150, 165),
+    }),
+    ["The Index"] = makeTheme({
+        text = C(238, 244, 252), bg = C(20, 24, 34), shadow = C(9, 11, 17),
+        tabText = C(205, 220, 245), tab = C(36, 46, 68), tabStroke = C(110, 135, 180),
+        element = C(30, 37, 54), elementStroke = C(110, 135, 180),
+        accent = C(95, 165, 235), accentStroke = C(230, 240, 255),
+        sliderBg = C(110, 135, 180), sliderProg = C(95, 165, 235),
+        toggleTrack = C(30, 37, 54), toggleOff = C(95, 102, 118),
+        dropdown = C(42, 54, 80), field = C(30, 37, 54), placeholder = C(155, 170, 195),
+    }),
+    ["The Thumb"] = makeTheme({
+        text = C(242, 232, 205), bg = C(22, 20, 14), shadow = C(10, 9, 6),
+        tabText = C(230, 205, 140), tab = C(55, 42, 18), tabStroke = C(135, 100, 40),
+        element = C(38, 32, 20), elementStroke = C(135, 100, 40),
+        accent = C(175, 40, 30), accentStroke = C(220, 175, 75),
+        sliderBg = C(135, 100, 40), sliderProg = C(175, 40, 30),
+        toggleTrack = C(38, 32, 20), toggleOff = C(95, 90, 75),
+        dropdown = C(60, 45, 24), field = C(38, 32, 20), placeholder = C(180, 160, 110),
+    }),
+    ["Ricardo"] = makeTheme({
+        text = C(255, 238, 220), bg = C(22, 14, 24), shadow = C(10, 6, 11),
+        tabText = C(250, 195, 145), tab = C(54, 26, 48), tabStroke = C(130, 60, 105),
+        element = C(38, 22, 40), elementStroke = C(130, 60, 105),
+        accent = C(240, 120, 30), accentStroke = C(255, 180, 90),
+        sliderBg = C(130, 60, 105), sliderProg = C(240, 120, 30),
+        toggleTrack = C(38, 22, 40), toggleOff = C(95, 80, 92),
+        dropdown = C(60, 30, 58), field = C(38, 22, 40), placeholder = C(195, 155, 165),
+    }),
+    ["Sancho"] = makeTheme({
+        text = C(255, 232, 225), bg = C(30, 4, 8), shadow = C(14, 0, 2),
+        tabText = C(255, 205, 120), tab = C(72, 8, 18), tabStroke = C(165, 25, 40),
+        element = C(48, 6, 14), elementStroke = C(165, 25, 40),
+        accent = C(215, 15, 50), accentStroke = C(255, 205, 70),
+        sliderBg = C(165, 25, 40), sliderProg = C(215, 15, 50),
+        toggleTrack = C(48, 6, 14), toggleOff = C(110, 70, 70),
+        dropdown = C(82, 12, 24), field = C(48, 6, 14), placeholder = C(210, 140, 130),
+    }),
+}
+
+--====== WINDOW ======--
+local window = Rayfield:CreateWindow({
+    name = "CC Carnation v1.0.3",
+    subtitle = "Rayfield Gen2",
+    sidebarLayout = true,
+    theme = customThemes.Blood,
+    configuration = {
+        autoSave = true,
+        autoLoad = true,
+        fileName = "CarnationHub",
+    },
+})
+
+local TabMain     = window:CreateTab({ name = "Main" })
+local TabGUI      = window:CreateTab({ name = "GUI" })
+local TabEvent    = window:CreateTab({ name = "Halloween Event" })
+local TabBosses   = window:CreateTab({ name = "Bosses" })
+local TabAutos    = window:CreateTab({ name = "Auto Exchange" })
+local TabTeleport = window:CreateTab({ name = "Teleports" })
+local TabKeys     = window:CreateTab({ name = "Auto Moves" })
+local TabAutoKill = window:CreateTab({ name = "Auto Kill" })
+local TabQuests   = window:CreateTab({ name = "Quests" })
+local TabLP       = window:CreateTab({ name = "LocalPlayer" })
+local TabMisc     = window:CreateTab({ name = "Extras" })
+
+--====== STATE ======--
+local WarpReliable = nil
+local lastPressH = 0
+
+local autofarmEnabled, autofarmThread = false, nil
+local autokillEnabled, autokillRunning = false, false
+local AK_DISTANCE, AK_DELAY = 9, 0.1
+
+local farmSpeed, promptDelay = 4, 0.1 -- farmSpeed = items per second
+local livingTPDistance = 6.7
+_G.TeleportPosition = "Back"
+
+local selectedLivingNPC = nil
+local livingNPCNames, livingNPCObjects = {}, {}
+local selectedNPC, selectedArea = nil, nil
+local playerNames = {}
+local selectedPlayerLoop, selectedPlayerObj = nil, nil
+local PlayerLoopActive = false
+local TP = { hasTarget = false } -- true while a teleport mode owns your position (Auto Farm yields)
+local playerLoopPosition, playerLoopDistance = "Back", 6.7
+
+local ignoredAutofarmItems, ignoredItems = {}, {}
+local selectedKeys = { "E", "R", "T", "Y" }
+local delayBetweenKeys, delayBetweenCycles = 0.1, 0.1
+local selectedDeathAnimValue = "Cash"
+
+local defaultWalkSpeed, defaultJumpPower = 16, 50
+
+-- Block / Parry
+local autoBlockEnabled, autoParryEnabled = false, false
+local holdingBlock = false
+local CurrentBLOCKRemote, lastStandName = nil, ""
+local blockConnection = nil
+
+-- Forward declarations (UI handles)
+local livingDropdown, npcDropdown, areaDropdown, playerDropdown
+local farmStatus, killStatus
+local autoQ3Toggle
+
+-- ESP
+local espColor = C(255, 0, 0)
+local ESP_ENABLED, ESP_BOX, ESP_TRACER, ESP_NAME, ESP_DISTANCE, ESP_HEALTH = true, false, false, false, false, false
+local Tracers, Names, Boxes, HealthBars, NPC_LIST = {}, {}, {}, {}, {}
+
+--====== LISTS ======--
+local autofarmIgnoreOptions = { "Box", "Barrel", "Chest", "NichirinOres", "MagicOres", "A Nest", "Soul Wood", "OA's Grace", "Gloves", "DirtPatch", "Others (not listed)" }
+local positionOptions = { "Down", "Up", "Back", "Front" }
+local technologyList = { "Compatibility", "Future", "Legacy", "ShadowMap", "Unified", "Voxel" }
+local sellableItems = {
+    "Arrow", "Mysterious Camera", "Hamon Manual", "Rokakaka", "Stop Sign", "Stone Mask",
+    "Haunted Sword", "Spin Manual", "Barrel", "24-Carat Diamond", "Flamme\226\128\153s Grimoire (Fake)", "Bomu Bomu Devil Fruit", "Mochi Mochi Devil Fruit", "Bari Bari Devil Fruit",
+}
+local HOLLOWS_NPCS = { "BarraganWorldBoss", "Adjuchas", "Menos", "MenosWeak", "Fishbone", "Frog Hollow" }
+local CURSE_NPCS = {
+    "Space Curse", "Paper Curse", "Paper Curse Half", "Paper Curse Quarter",
+    "Spider Curse", "Contorted Curse", "Glutton Curse", "Mosquito Curse",
+}
+local BOSSES_NPCS = { "Jotaro Kujo", "Dio", "Chariot Requiem", "Deku", "Roland", "Toji", "Lei Heng", "Choso", "Ricardo" }
+local OTHERS_NPCS = { "Thug", "Bandit", "Monkey" }
+
+local keyMap = {
+    Q = Enum.KeyCode.Q, E = Enum.KeyCode.E, R = Enum.KeyCode.R, T = Enum.KeyCode.T, Y = Enum.KeyCode.Y,
+    G = Enum.KeyCode.G, H = Enum.KeyCode.H, Z = Enum.KeyCode.Z, J = Enum.KeyCode.J, V = Enum.KeyCode.V, B = Enum.KeyCode.B,
+}
+
+--====== HELPERS ======--
+local function getLiving() return workspace:FindFirstChild("Living") end
+
+local function getRemote(...)
+    local obj = ReplicatedStorage
+    for _, n in ipairs({ ... }) do
+        obj = obj and obj:FindFirstChild(n)
+    end
+    return obj
+end
+
+local function fireRemote(path, ...)
+    local r = getRemote(table.unpack(path))
+    if r then
+        r:FireServer(...)
+    else
+        warn("[Carnation] Remote not found: " .. table.concat(path, "."))
+    end
+end
+
+local function getChar()
+    local char = LP.Character
+    return char, char and char:FindFirstChild("HumanoidRootPart"), char and char:FindFirstChildOfClass("Humanoid")
+end
+
+local function createBuffer(bytes)
+    local b = buffer.create(#bytes)
+    for i = 1, #bytes do buffer.writeu8(b, i - 1, bytes[i]) end
+    return b
+end
+
+local function updateWarp()
+    pcall(function()
+        WarpReliable = ReplicatedStorage["ABC - First Priority"].Utility.Modules.Warp.Index.Event.Reliable
+    end)
+end
+updateWarp()
+
+local function warpFire(a, b)
+    if WarpReliable then
+        pcall(function() WarpReliable:FireServer(createBuffer(a), createBuffer(b)) end)
+    end
+end
+
+local function pressHRemote()  warpFire({ 22 }, { 254, 1, 0, 6, 1, 72 }) end
+-- Generic M1 goes through the Warp "Reliable" remote, but the game has more than one copy of it
+-- (different packet id / folder / trailing nil). Every variant that exists gets fired.
+-- To support another one, just add a line here (Cobalt output: path + first buffer + nilArg).
+local M1_WARP_PAYLOAD = { 254, 1, 0, 6, 3, 76, 77, 66 }
+local M1_WARP_VARIANTS = {
+    {
+        name = "ABC",
+        path = { "ABC - First Priority", "Utility", "Modules", "Warp", "Index", "Event", "Reliable" },
+        id = { 22 },
+        nilArg = false,
+    },
+    {
+        name = "Shared-6",
+        path = { "Shared", "Framework", "Utility", "Modules", "Warp", "Index", "Event", "Reliable" },
+        id = { 6 },
+        nilArg = true,
+    },
+    {
+        name = "Shared-4",
+        path = { "Shared", "Framework", "Utility", "Modules", "Warp", "Index", "Event", "Reliable" },
+        id = { 4 },
+        nilArg = true,
+    },
+}
+
+-- ---------------------------------------------------------------------------
+-- M1 packet learner: instead of guessing ids/paths (they change every game update),
+-- we capture the REAL M1 packet the game sends when you click once, and replay it.
+-- Needs hookmetamethod; without it we fall back to the fixed variants above.
+-- ---------------------------------------------------------------------------
+local M1Learn = { packets = {}, firing = false, hooked = false, status = nil }
+
+local function bufToBytes(b)
+    local t = {}
+    for i = 0, buffer.len(b) - 1 do t[#t + 1] = buffer.readu8(b, i) end
+    return t
+end
+
+local function isM1Payload(t) -- payload ends with the string "LMB"
+    local n = #t
+    return n >= 3 and t[n - 2] == 76 and t[n - 1] == 77 and t[n] == 66
+end
+
+local function m1LearnStatus()
+    if not M1Learn.status then return end
+    local ids = {}
+    for _, pk in ipairs(M1Learn.packets) do table.insert(ids, "id " .. table.concat(pk.id, ",")) end
+    if #ids > 0 then
+        M1Learn.status:Set("learned (" .. table.concat(ids, " | ") .. ")")
+    else
+        M1Learn.lastLabel = nil -- fixed ids label is refreshed by the next M1 tick
+        M1Learn.status:Set("not learned (using fixed ids)")
+    end
+end
+
+-- Looks at one FireServer call and stores it if it is a real M1 packet
+local function m1TryLearn(self, ...)
+    if M1Learn.firing or typeof(self) ~= "Instance" or self.Name ~= "Reliable" then return end
+    if checkcaller and checkcaller() then return end -- ignore our own fires
+
+    local a1, a2 = ...
+    if typeof(a1) ~= "buffer" or typeof(a2) ~= "buffer" then return end
+
+    local ok, idBytes, payload = pcall(function() return bufToBytes(a1), bufToBytes(a2) end)
+    if not ok or not isM1Payload(payload) then return end
+
+    local idKey = table.concat(idBytes, ",")
+    for _, pk in ipairs(M1Learn.packets) do
+        if pk.remote == self and table.concat(pk.id, ",") == idKey then return end
+    end
+    table.insert(M1Learn.packets, {
+        remote = self, id = idBytes, payload = payload, nilArg = select("#", ...) >= 3,
+    })
+    task.defer(m1LearnStatus)
+end
+
+-- Same idea SimpleSpy uses: hook BOTH ways a remote can be fired.
+--  * hookfunction on RemoteEvent.FireServer  -> catches `remote.FireServer(remote, ...)`
+--  * __namecall hook                         -> catches `remote:FireServer(...)` (what games really use)
+-- Without getnamecallmethod we still know it is a FireServer: the only call on an instance
+-- named "Reliable" whose first two arguments are buffers.
+local function installM1Learner()
+    local wrap = newcclosure or function(f) return f end
+    local getnm = getnamecallmethod or get_namecall_method
+    local installed = false
+
+    -- 1) function hook
+    if hookfunction then
+        local okF = pcall(function()
+            local probe = Instance.new("RemoteEvent")
+            local old
+            old = hookfunction(probe.FireServer, wrap(function(self, ...)
+                pcall(m1TryLearn, self, ...)
+                return old(self, ...)
+            end))
+            probe:Destroy()
+        end)
+        installed = installed or okF
+    end
+
+    -- 2) namecall hook (no method calls on `self` inside: they would overwrite the namecall state)
+    local function namecallHook(old)
+        return wrap(function(self, ...)
+            local a1, a2 = ...
+            if typeof(a1) == "buffer" and typeof(a2) == "buffer" and (not getnm or getnm() == "FireServer") then
+                pcall(m1TryLearn, self, ...)
+            end
+            return old(self, ...)
+        end)
+    end
+
+    if hookmetamethod then
+        local okN = pcall(function()
+            local old
+            old = hookmetamethod(game, "__namecall", namecallHook(function(...) return old(...) end))
+        end)
+        installed = installed or okN
+    elseif getrawmetatable and setreadonly then
+        local okN = pcall(function()
+            local gm = getrawmetatable(game)
+            local oldNamecall = gm.__namecall
+            setreadonly(gm, false)
+            gm.__namecall = namecallHook(oldNamecall)
+            setreadonly(gm, true)
+        end)
+        installed = installed or okN
+    end
+
+    return installed
+end
+
+do
+    local okHook, hooked = pcall(installM1Learner)
+    M1Learn.hooked = okHook and hooked == true
+end
+
+local function pressM1Remote()
+    -- 1) packets captured from your own real M1 click always win
+    local fired = false
+    for _, pk in ipairs(M1Learn.packets) do
+        if pk.remote and pk.remote.Parent then
+            fired = true
+            M1Learn.firing = true
+            pcall(function()
+                if pk.nilArg then
+                    pk.remote:FireServer(createBuffer(pk.id), createBuffer(pk.payload), nil)
+                else
+                    pk.remote:FireServer(createBuffer(pk.id), createBuffer(pk.payload))
+                end
+            end)
+            M1Learn.firing = false
+        end
+    end
+    if fired then return end
+
+    -- 2) fallback: fixed variants
+    local used = {}
+    for _, v in ipairs(M1_WARP_VARIANTS) do
+        if not (v.remote and v.remote.Parent) and os.clock() - (v.last or 0) > 2 then
+            v.last = os.clock()
+            v.remote = getRemote(table.unpack(v.path))
+        end
+        local remote = v.remote
+        if remote and remote.Parent then
+            table.insert(used, v.name)
+            pcall(function()
+                if v.nilArg then
+                    remote:FireServer(createBuffer(v.id), createBuffer(M1_WARP_PAYLOAD), nil)
+                else
+                    remote:FireServer(createBuffer(v.id), createBuffer(M1_WARP_PAYLOAD))
+                end
+            end)
+        end
+    end
+
+    local label = #used > 0 and ("fixed ids: " .. table.concat(used, ", ")) or "no generic remote found"
+    if label ~= M1Learn.lastLabel then
+        M1Learn.lastLabel = label
+        if M1Learn.status then task.defer(function() M1Learn.status:Set(label) end) end
+    end
+end
+
+local function activatePrompt(prompt)
+    prompt.HoldDuration = 0
+    task.wait(promptDelay)
+    if fireproximityprompt then
+        fireproximityprompt(prompt)
+    else
+        prompt:InputHoldBegin()
+        task.wait()
+        prompt:InputHoldEnd()
+    end
+end
+
+local function applyNoclip(char, cache)
+    for _, part in ipairs(char:GetDescendants()) do
+        if part:IsA("BasePart") and cache[part] == nil then
+            cache[part] = part.CanCollide
+            part.CanCollide = false
+        end
+    end
+end
+
+local function restoreCollision(cache)
+    for part, old in pairs(cache) do
+        if part and part.Parent then part.CanCollide = old end
+    end
+    table.clear(cache)
+end
+
+local function calcOffset(targetHRP, pos, dist)
+    if pos == "Back" then return -targetHRP.CFrame.LookVector * dist
+    elseif pos == "Front" then return targetHRP.CFrame.LookVector * dist
+    elseif pos == "Up" then return Vector3.new(0, dist, 0)
+    elseif pos == "Down" then return Vector3.new(0, -dist, 0) end
+    return Vector3.zero
+end
+
+-- Loop controller: toggling off (or on again) invalidates the previous loop.
+local loops = {}
+local function stopLoop(key) loops[key] = (loops[key] or 0) + 1 end
+local function setLoop(key, enabled, fn, interval)
+    stopLoop(key)
+    if not enabled then return end
+    local id = loops[key]
+    task.spawn(function()
+        while loops[key] == id do
+            pcall(fn)
+            task.wait((type(interval) == "function" and interval() or interval) or 0.1)
+        end
+    end)
+end
+
+local function singleValue(v)
+    if type(v) == "table" then return v[1] end
+    if v == "" then return nil end
+    return v
+end
+
+--====== ESP ======--
+local function removeESP(npc)
+    if Tracers[npc] then pcall(function() Tracers[npc]:Remove() end) Tracers[npc] = nil end
+    if Names[npc] then Names[npc]:Destroy() Names[npc] = nil end
+    if Boxes[npc] then Boxes[npc]:Destroy() Boxes[npc] = nil end
+    if HealthBars[npc] then HealthBars[npc]:Destroy() HealthBars[npc] = nil end
+end
+
+local function updateBox(npc, model)
+    if not ESP_BOX then
+        if Boxes[npc] then Boxes[npc]:Destroy() Boxes[npc] = nil end
+        return
+    end
+    if not Boxes[npc] then
+        local H = Instance.new("Highlight")
+        H.FillTransparency = 1
+        H.OutlineColor = espColor
+        H.Parent = model
+        Boxes[npc] = H
+    else
+        Boxes[npc].OutlineColor = espColor
+    end
+end
+
+local function updateName(npc, root)
+    if not ESP_NAME and not ESP_DISTANCE then
+        if Names[npc] then Names[npc]:Destroy() Names[npc] = nil end
+        return
+    end
+    if not Names[npc] then
+        local Billboard = Instance.new("BillboardGui")
+        Billboard.Size = UDim2.new(0, 100, 0, 30)
+        Billboard.AlwaysOnTop = true
+        local Label = Instance.new("TextLabel")
+        Label.Size = UDim2.new(1, 0, 1, 0)
+        Label.BackgroundTransparency = 1
+        Label.Font = Enum.Font.SourceSansSemibold
+        Label.TextStrokeTransparency = 0.5
+        Label.TextSize = 14
+        Label.TextColor3 = espColor
+        Label.Parent = Billboard
+        Billboard.Parent = root
+        Names[npc] = Billboard
+    end
+    local text = ESP_NAME and npc.Name or ""
+    if ESP_DISTANCE then
+        local _, myHRP = getChar()
+        if myHRP then
+            text = text .. " [" .. math.floor((root.Position - myHRP.Position).Magnitude) .. "m]"
+        end
+    end
+    local label = Names[npc]:FindFirstChildOfClass("TextLabel")
+    if label then
+        label.Text = text
+        label.TextColor3 = espColor
+    end
+end
+
+local function updateTracer(npc, pos2D, visible)
+    if not ESP_TRACER or not Drawing then
+        if Tracers[npc] then Tracers[npc].Visible = false end
+        return
+    end
+    if not Tracers[npc] then
+        local line = Drawing.new("Line")
+        line.Thickness = 1.5
+        line.Color = espColor
+        line.Visible = false
+        Tracers[npc] = line
+    end
+    local line = Tracers[npc]
+    if not visible then line.Visible = false return end
+    local _, myHRP = getChar()
+    if not myHRP then line.Visible = false return end
+    local myPos, myVisible = Camera:WorldToViewportPoint(myHRP.Position)
+    if not myVisible then line.Visible = false return end
+    line.From = Vector2.new(myPos.X, myPos.Y)
+    line.To = Vector2.new(pos2D.X, pos2D.Y)
+    line.Color = espColor
+    line.Visible = true
+end
+
+local function updateHealth(npc, root)
+    if not ESP_HEALTH then
+        if HealthBars[npc] then HealthBars[npc]:Destroy() HealthBars[npc] = nil end
+        return
+    end
+    local hum = npc:FindFirstChild("Humanoid")
+    if not hum then return end
+    if not HealthBars[npc] then
+        local Billboard = Instance.new("BillboardGui")
+        Billboard.Size = UDim2.new(0, 100, 0, 40)
+        Billboard.StudsOffset = Vector3.new(0, 3, 0)
+        Billboard.AlwaysOnTop = true
+        local Label = Instance.new("TextLabel")
+        Label.Size = UDim2.new(1, 0, 1, 0)
+        Label.BackgroundTransparency = 1
+        Label.Font = Enum.Font.SourceSansBold
+        Label.TextStrokeTransparency = 0
+        Label.TextSize = 22
+        Label.TextColor3 = espColor
+        Label.Text = tostring(math.floor(hum.Health))
+        Label.Parent = Billboard
+        Billboard.Parent = root
+        HealthBars[npc] = Billboard
+    else
+        local label = HealthBars[npc]:FindFirstChildOfClass("TextLabel")
+        if label then
+            label.Text = tostring(math.floor(hum.Health))
+            label.TextColor3 = espColor
+        end
+    end
+end
+
+local function updateESP()
+    local folder = getLiving()
+    if not ESP_ENABLED or not folder then
+        for npc in pairs(NPC_LIST) do removeESP(npc) NPC_LIST[npc] = nil end
+        return
+    end
+
+    for _, npc in ipairs(folder:GetChildren()) do
+        local hum = npc:FindFirstChild("Humanoid")
+        if hum and npc:FindFirstChild("HumanoidRootPart") and hum.Health > 0 then
+            NPC_LIST[npc] = true
+        end
+    end
+
+    for npc in pairs(NPC_LIST) do
+        local hum = npc:FindFirstChild("Humanoid")
+        local root = npc:FindFirstChild("HumanoidRootPart")
+        if npc.Parent ~= folder or not hum or not root or hum.Health <= 0 then
+            removeESP(npc)
+            NPC_LIST[npc] = nil
+        else
+            local pos, visible = Camera:WorldToViewportPoint(root.Position)
+            if visible then
+                updateBox(npc, npc)
+                updateName(npc, root)
+                updateTracer(npc, Vector2.new(pos.X, pos.Y), true)
+                updateHealth(npc, root)
+            else
+                updateTracer(npc, Vector2.new(-1000, -1000), false)
+            end
+        end
+    end
+end
+
+RunService.RenderStepped:Connect(function()
+    Camera = workspace.CurrentCamera
+    if ESP_BOX or ESP_TRACER or ESP_NAME or ESP_DISTANCE or ESP_HEALTH or next(NPC_LIST) then
+        local _, hrp = getChar()
+        if hrp then pcall(updateESP) end
+    end
+end)
+
+--====== ITEM FARM ======--
+local function updateAutoFarmStatus()
+    if farmStatus then farmStatus:Set(autofarmEnabled and "On" or "Off") end
+end
+
+local function hasChestKey()
+    local backpack = LP:FindFirstChild("Backpack")
+    if backpack and backpack:FindFirstChild("Chest Key") then return true end
+    local char = LP.Character
+    return char and char:FindFirstChild("Chest Key") and true or false
+end
+
+-- checks the object and all parents up to the Item/Item2 folder
+local function isIgnored(obj)
+    -- "Others": ignores everything whose name is not on the list
+    if table.find(ignoredAutofarmItems, "Others (not listed)") then
+        local listed, node = false, obj
+        while node and node.Parent ~= workspace and not listed do
+            local name = node.Name:lower():gsub("%s+", "")
+            for _, option in ipairs(autofarmIgnoreOptions) do
+                local known = option:lower():gsub("%s+", "")
+                if name:find(known, 1, true) then listed = true break end
+            end
+            node = node.Parent
+        end
+        if not listed then return true end
+    end
+
+    local current = obj
+    while current and current.Parent ~= workspace do
+        local name = current.Name:lower():gsub("%s+", "")
+        if name ~= "chestkey" then
+            for _, v in ipairs(ignoredAutofarmItems) do
+                local ignored = v:lower():gsub("%s+", "")
+                if name:find(ignored, 1, true) then return true end
+            end
+        end
+        if name == "chest" and not hasChestKey() then return true end
+        current = current.Parent
+    end
+    return false
+end
+
+local function runItemFarm()
+    if autofarmThread then return end
+    autofarmThread = task.spawn(function()
+        while autofarmEnabled do
+            for _, folderName in ipairs({ "Item", "Item2" }) do
+                local folder = workspace:FindFirstChild(folderName)
+                for _, prompt in ipairs(folder and folder:GetDescendants() or {}) do
+                    if not autofarmEnabled or TP.hasTarget then break end
+                    if prompt:IsA("ProximityPrompt") and prompt.Enabled and not isIgnored(prompt) then
+                        local part = prompt:FindFirstAncestorWhichIsA("BasePart")
+                        if not part then
+                            local model = prompt:FindFirstAncestorWhichIsA("Model")
+                            part = model and model:FindFirstChildWhichIsA("BasePart", true)
+                        end
+                        local _, hrp = getChar()
+                        if part and hrp then
+                            local step = 1 / farmSpeed
+                            local hold = prompt.HoldDuration
+                            prompt.RequiresLineOfSight = false
+
+                            -- boxes get up to 3 tries, they do not always open on the first one
+                            local model = prompt:FindFirstAncestorWhichIsA("Model")
+                            local isBox = part.Name:lower():find("box") or (model and model.Name:lower():find("box"))
+                            for attempt = 1, isBox and 3 or 1 do
+                                if not autofarmEnabled or TP.hasTarget or not prompt.Parent or not prompt.Enabled then break end
+                                -- retries are slower so the server can register them
+                                local wait = attempt == 1 and step or math.max(step, 0.4)
+                                hrp.AssemblyLinearVelocity = Vector3.zero
+                                hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 3, 0)) * hrp.CFrame.Rotation
+                                prompt.HoldDuration = 0
+                                task.wait(wait * 0.6)
+
+                                if attempt < 3 and fireproximityprompt then
+                                    fireproximityprompt(prompt)
+                                else
+                                    -- last try: hold E for the original duration
+                                    prompt.HoldDuration = hold
+                                    prompt:InputHoldBegin()
+                                    task.wait(hold + 0.2)
+                                    prompt:InputHoldEnd()
+                                end
+                                task.wait(wait * 0.4)
+                            end
+                        end
+                    end
+                end
+            end
+            task.wait(0.1)
+        end
+        autofarmThread = nil
+        updateAutoFarmStatus()
+    end)
+end
+
+--====== KILLAURA ======--
+local function autokill()
+    if autokillRunning then return end
+    autokillRunning = true
+    task.spawn(function()
+        while autokillEnabled do
+            local char, hrp = getChar()
+            local living = getLiving()
+            if hrp and living then
+                for _, entity in ipairs(living:GetChildren()) do
+                    if entity ~= char then
+                        local hum = entity:FindFirstChild("Humanoid")
+                        local eHRP = entity:FindFirstChild("HumanoidRootPart")
+                        if hum and eHRP and (hrp.Position - eHRP.Position).Magnitude <= AK_DISTANCE then
+                            hum.Health = 0
+                            task.wait(AK_DELAY)
+                        end
+                    end
+                end
+            else
+                task.wait(1)
+            end
+            task.wait(0.5)
+        end
+        autokillRunning = false
+    end)
+end
+
+--====== REFRESH LISTS ======--
+local function scanLiving()
+    table.clear(livingNPCNames)
+    table.clear(livingNPCObjects)
+    local folder = getLiving()
+    if not folder then return end
+    local count = {}
+    for _, npc in ipairs(folder:GetChildren()) do
+        if npc:IsA("Model") and npc:FindFirstChild("Humanoid") and npc:FindFirstChild("HumanoidRootPart")
+            and not Players:GetPlayerFromCharacter(npc) then
+            count[npc.Name] = (count[npc.Name] or 0) + 1
+            local display = npc.Name
+            if count[npc.Name] > 1 then display = display .. " " .. count[npc.Name] end
+            table.insert(livingNPCNames, display)
+            livingNPCObjects[display] = npc
+        end
+    end
+    table.sort(livingNPCNames, function(a, b) return a:lower() < b:lower() end)
+end
+
+local function refreshLivingNPCList()
+    scanLiving()
+    if livingDropdown then livingDropdown:Refresh(livingNPCNames) end
+    selectedLivingNPC = livingNPCNames[1]
+    if livingDropdown and selectedLivingNPC then livingDropdown:Set(selectedLivingNPC) end
+end
+
+local lastScan = 0
+local function getLivingNPC(displayName)
+    if not displayName then return nil end
+    local npc = livingNPCObjects[displayName]
+    if npc and npc.Parent and npc:IsDescendantOf(workspace) then return npc end
+    if os.clock() - lastScan > 1 then
+        lastScan = os.clock()
+        scanLiving() -- data only, does not touch the UI
+    end
+    return livingNPCObjects[displayName]
+end
+
+local function refreshNPCList()
+    local names = {}
+    local folder = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("NPCs")
+    if folder then
+        for _, npc in ipairs(folder:GetChildren()) do
+            if npc:IsA("Model") then table.insert(names, npc.Name) end
+        end
+    end
+    table.sort(names, function(a, b) return a:lower() < b:lower() end)
+    if npcDropdown then npcDropdown:Refresh(names) end
+    selectedNPC = names[1]
+    if npcDropdown and selectedNPC then npcDropdown:Set(selectedNPC) end
+end
+
+local function refreshAreaList()
+    local names = {}
+    local folder = workspace:FindFirstChild("Locations")
+    if folder then
+        for _, area in ipairs(folder:GetChildren()) do
+            if area:IsA("BasePart") or area:FindFirstChildWhichIsA("BasePart") then
+                table.insert(names, area.Name)
+            end
+        end
+    end
+    table.sort(names, function(a, b) return a:lower() < b:lower() end)
+    if areaDropdown then areaDropdown:Refresh(names) end
+    selectedArea = nil
+end
+
+local function scanPlayers()
+    table.clear(playerNames)
+    local folder = getLiving()
+    if folder then
+        for _, obj in ipairs(folder:GetChildren()) do
+            if obj:IsA("Model") and obj:FindFirstChild("HumanoidRootPart") and Players:GetPlayerFromCharacter(obj) then
+                table.insert(playerNames, obj.Name)
+            end
+        end
+    end
+    table.sort(playerNames, function(a, b) return a:lower() < b:lower() end)
+end
+
+local function refreshPlayerList()
+    scanPlayers()
+    selectedPlayerLoop, selectedPlayerObj = nil, nil
+    if playerDropdown then playerDropdown:Refresh(playerNames) end
+end
+
+-- Target is always resolved live: after death/respawn the character is a brand new object
+local function findPlayerByName(name)
+    if not name then return nil end
+    local plr = Players:FindFirstChild(name)
+    if plr and plr:IsA("Player") then return plr end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Name == name or p.DisplayName == name or (p.Character and p.Character.Name == name) then
+            return p
+        end
+    end
+end
+
+local function getTargetPlayer()
+    if not selectedPlayerLoop then return nil end
+    if not (selectedPlayerObj and selectedPlayerObj.Parent) then
+        selectedPlayerObj = findPlayerByName(selectedPlayerLoop)
+    end
+    return selectedPlayerObj
+end
+
+local function getPlayerCharacter(plr)
+    if not plr then return nil end
+    local char = plr.Character
+    if char and char:FindFirstChild("HumanoidRootPart") then return char end
+    local living = getLiving()
+    if living then
+        for _, m in ipairs(living:GetChildren()) do
+            if m:IsA("Model") and m:FindFirstChild("HumanoidRootPart")
+                and (m.Name == plr.Name or Players:GetPlayerFromCharacter(m) == plr) then
+                return m
+            end
+        end
+    end
+    return char
+end
+
+local function getSelectedPlayerCharacter()
+    return getPlayerCharacter(getTargetPlayer())
+end
+
+local function updatePlayerLoopStatus()
+    if not killStatus then return end
+    local target = (type(selectedPlayerLoop) == "string" and selectedPlayerLoop) or "None"
+    killStatus:Set("Target: " .. target .. " | Status: " .. (PlayerLoopActive and "On" or "Off"))
+end
+
+--====== BLOCK / PARRY ======--
+local function getStandRemote()
+    local data = LP:FindFirstChild("Data")
+    local standNameValue = data and data:FindFirstChild("StandName")
+    if not standNameValue then return nil end
+
+    local rawName = standNameValue.Value
+    if rawName == lastStandName and CurrentBLOCKRemote then return CurrentBLOCKRemote end
+    lastStandName = rawName
+
+    local cleanName = rawName:gsub("^The%s+", ""):gsub("%s+$", "")
+    local noSpaces = cleanName:gsub("%s+", "")
+    local parts = cleanName:split(" ")
+    local variations = { noSpaces .. "Remote", parts[1] .. "Remote", parts[#parts] .. "Remote" }
+
+    for _, name in ipairs(variations) do
+        local folder = ReplicatedStorage:FindFirstChild(name)
+        local remote = folder and folder:FindFirstChild("Block")
+        if remote then
+            CurrentBLOCKRemote = remote
+            return remote
+        end
+    end
+    return nil
+end
+
+local function pressBlock()
+    if holdingBlock then return end
+    holdingBlock = true
+    warpFire({ 22 }, { 254, 2, 0, 6, 1, 70, 5, 1 })
+
+    task.delay(0.05, function()
+        local char = LP.Character
+        if char then
+            local cdValues = char:FindFirstChild("CDValues")
+            local blockingBool = cdValues and cdValues:FindFirstChild("Blocking")
+            if not (blockingBool and blockingBool.Value == true) then
+                local standRemote = getStandRemote()
+                if standRemote then pcall(function() standRemote:FireServer(true) end) end
+            end
+        end
+    end)
+end
+
+local function releaseBlock()
+    if not holdingBlock then return end
+    holdingBlock = false
+    warpFire({ 22 }, { 254, 2, 0, 6, 1, 70, 5, 0 })
+    if CurrentBLOCKRemote then
+        pcall(function() CurrentBLOCKRemote:FireServer(false) end)
+    end
+end
+
+local function startBlockLoop()
+    if blockConnection then blockConnection:Disconnect() end
+    local lastBar = 0
+    local isResting = false
+
+    blockConnection = RunService.Heartbeat:Connect(function()
+        if not (autoBlockEnabled or autoParryEnabled) then return end
+
+        local char = LP.Character
+        local hum = char and char:FindFirstChild("Humanoid")
+        if not char or not char.Parent or not hum or hum.Health <= 0 then
+            if holdingBlock then releaseBlock() end
+            return
+        end
+
+        local usedValues = char:FindFirstChild("UsedValues")
+        local cdValues = char:FindFirstChild("CDValues")
+        if not usedValues or not cdValues then return end
+
+        local blockBar = usedValues:FindFirstChild("BlockBar")
+        local parryCD = cdValues:FindFirstChild("Parry_Cooldown") or cdValues:FindFirstChild("Parry")
+        if not blockBar then return end
+
+        local currentBar = blockBar.Value
+
+        if autoParryEnabled then
+            if currentBar < lastBar and holdingBlock then releaseBlock() end
+            if currentBar >= 30 and not holdingBlock then
+                if not (parryCD and parryCD.Value) then pressBlock() end
+            end
+        end
+
+        if autoBlockEnabled then
+            if currentBar <= 0 and holdingBlock then
+                isResting = true
+                releaseBlock()
+            end
+            if isResting then
+                if currentBar >= 30 then isResting = false end
+            elseif currentBar > 0 and not holdingBlock then
+                pressBlock()
+            end
+        end
+
+        lastBar = currentBar
+    end)
+end
+
+--====== AUTO M1 (hybrid: generic Warp + per-kit remote) ======--
+local M1 = {
+    actions   = { "Punch", "Slash", "M1", "Attack", "Hit", "Swing", "LMB", "Strike" },
+    cands     = {},      -- [displayName] = { remote = RemoteEvent, key = normalizedName }
+    names     = {},      -- sorted display names
+    targets   = {},      -- remotes fired by the "specific" half
+    override  = "Auto",  -- "Auto" | "All kits (fallback)" | <kit name>
+    mode      = "Hybrid (Generic + Specific)",
+    delay     = 0.1,
+    source    = "none",
+    lastRun   = 0,
+    warned    = false,
+    status    = nil,     -- UI handle
+    dropdown  = nil,     -- UI handle
+}
+
+local function norm(s)
+    s = tostring(s):lower()
+    s = s:gsub("^the%s+", "")
+    s = s:gsub("[^%w]", "")
+    return s
+end
+
+local function m1FindAction(folder)
+    for _, n in ipairs(M1.actions) do
+        local r = folder:FindFirstChild(n)
+        if r and (r:IsA("RemoteEvent") or r:IsA("UnreliableRemoteEvent")) then return r end
+    end
+end
+
+-- Finds every "<Name>Remote" folder (KitRemotes first, then ReplicatedStorage) that has an M1-like remote
+local function m1Scan()
+    table.clear(M1.cands)
+    table.clear(M1.names)
+    local roots = { ReplicatedStorage:FindFirstChild("KitRemotes"), ReplicatedStorage }
+    for _, root in ipairs(roots) do
+        if root then
+            for _, folder in ipairs(root:GetChildren()) do
+                if folder.Name:sub(-6):lower() == "remote" and #folder.Name > 6 then
+                    local action = m1FindAction(folder)
+                    local display = folder.Name:sub(1, -7)
+                    if action and not M1.cands[display] then
+                        M1.cands[display] = { remote = action, key = norm(display) }
+                        table.insert(M1.names, display)
+                    end
+                end
+            end
+        end
+    end
+    table.sort(M1.names, function(a, b) return a:lower() < b:lower() end)
+end
+
+-- Every string that may identify the player's current character/kit/stand
+local function m1Identifiers()
+    local ids = {}
+    local data = LP:FindFirstChild("Data")
+    if data then
+        for _, v in ipairs(data:GetDescendants()) do
+            if v:IsA("StringValue") and v.Value ~= "" then table.insert(ids, v.Value) end
+        end
+    end
+    local function addAttrs(inst)
+        if not inst then return end
+        for _, a in pairs(inst:GetAttributes()) do
+            if type(a) == "string" and a ~= "" then table.insert(ids, a) end
+        end
+    end
+    addAttrs(LP)
+    addAttrs(LP.Character)
+    return ids
+end
+
+local function m1Resolve(force)
+    if not force and os.clock() - M1.lastRun < 2 then return end
+    M1.lastRun = os.clock()
+    m1Scan()
+    table.clear(M1.targets)
+
+    local src
+    if M1.override == "All kits (fallback)" then
+        for _, name in ipairs(M1.names) do table.insert(M1.targets, M1.cands[name].remote) end
+        src = "All kits (" .. #M1.targets .. ")"
+    elseif M1.override ~= "Auto" and M1.cands[M1.override] then
+        table.insert(M1.targets, M1.cands[M1.override].remote)
+        src = M1.override .. " (manual)"
+    else
+        local ids = m1Identifiers()
+        local bestName, bestScore = nil, 0
+        for display, c in pairs(M1.cands) do
+            for _, id in ipairs(ids) do
+                local k = norm(id)
+                if #k >= 3 and #c.key >= 3 then
+                    local score = 0
+                    if k == c.key then
+                        score = 3
+                    elseif k:find(c.key, 1, true) or c.key:find(k, 1, true) then
+                        score = 2
+                    end
+                    if score > 0 then
+                        score = score + #c.key / 100
+                        if score > bestScore then bestScore, bestName = score, display end
+                    end
+                end
+            end
+        end
+        if bestName then
+            table.insert(M1.targets, M1.cands[bestName].remote)
+            src = bestName .. " (auto)"
+        else
+            src = "no match (generic only)"
+        end
+    end
+
+    if src ~= M1.source then
+        M1.source = src
+        if M1.status then M1.status:Set(src) end
+    end
+end
+
+local function m1FireSpecific()
+    m1Resolve()
+    if #M1.targets == 0 then
+        if not M1.warned then
+            M1.warned = true
+            warn("[Carnation] Auto M1: no kit remote matched your character. Pick one manually in 'M1 Character Remote'.")
+        end
+        return
+    end
+    for _, r in ipairs(M1.targets) do
+        if r.Parent then pcall(function() r:FireServer() end) end
+    end
+end
+
+LP.CharacterAdded:Connect(function()
+    task.wait(1)
+    M1.warned = false
+    m1Resolve(true)
+end)
+
+--====== TELEPORT PRIORITY MANAGER ======--
+-- One loop decides who controls your position. Highest priority first:
+-- Player Kill > Bosses > Q3Boss > Hollows > Curses > Others > Living > Auto Farm
+local TPActive = {}
+local presetTPDistance = 5
+local presetSelected = { Bosses = {}, Hollows = {}, Curses = {}, Others = {} }
+local tpCache = {}
+local tpRotHum = nil
+
+local function aliveModel(m)
+    if not m or not m.Parent or not m:FindFirstChild("HumanoidRootPart") then return false end
+    local hum = m:FindFirstChildOfClass("Humanoid")
+    return not hum or hum.Health > 0
+end
+
+-- first alive NPC of the selected list (list order = priority inside the category)
+local function firstSelected(key)
+    local selected = presetSelected[key]
+    if not selected or #selected == 0 then return nil end
+    local living = getLiving()
+    if not living then return nil end
+    local order = {}
+    for i, name in ipairs(selected) do order[name] = order[name] or i end
+    local best, bestIdx
+    for _, m in ipairs(living:GetChildren()) do
+        local idx = order[m.Name]
+        if idx and (not bestIdx or idx < bestIdx) and aliveModel(m) then
+            best, bestIdx = m, idx
+        end
+    end
+    return best
+end
+
+local function presetPosition() return _G.TeleportPosition or "Back" end
+local function presetDistance() return presetTPDistance end
+
+local BF = { on = false, target = nil, distance = 7 } -- boss farm
+
+local TPModes = {
+    {
+        key = "BossFarm",
+        getTarget = function()
+            local t = BF.target
+            return (t and aliveModel(t)) and t or nil, true -- true: keep the position even without a target
+        end,
+        position = function() return "Up" end,
+        distance = function() return BF.distance end,
+    },
+    {
+        key = "PlayerKill", rotateOff = true,
+        getTarget = function()
+            local plr = getTargetPlayer()
+            if not plr then return nil, false end
+            local char = getPlayerCharacter(plr)
+            if aliveModel(char) then return char, true end
+            return nil, true -- dead/respawning: keep priority, wait for the new character
+        end,
+        position = function() return playerLoopPosition end,
+        distance = function() return playerLoopDistance or 6.7 end,
+    },
+    { key = "Bosses",  noclip = true, getTarget = function() return firstSelected("Bosses") end,  position = presetPosition, distance = presetDistance },
+    {
+        key = "Q3Boss", noclip = true,
+        getTarget = function()
+            local living = getLiving()
+            local boss = living and living:FindFirstChild("Q3Boss")
+            return aliveModel(boss) and boss or nil
+        end,
+        position = function() return "Back" end,
+        distance = function() return 7.5 end,
+    },
+    { key = "Hollows", noclip = true, getTarget = function() return firstSelected("Hollows") end, position = presetPosition, distance = presetDistance },
+    { key = "Curses",  noclip = true, getTarget = function() return firstSelected("Curses") end,  position = presetPosition, distance = presetDistance },
+    { key = "Others",  noclip = true, getTarget = function() return firstSelected("Others") end,  position = presetPosition, distance = presetDistance },
+    {
+        key = "Living",
+        getTarget = function()
+            local t = getLivingNPC(selectedLivingNPC)
+            return aliveModel(t) and t or nil
+        end,
+        position = function() return _G.TeleportPosition or "Back" end,
+        distance = function() return livingTPDistance end,
+    },
+}
+
+RunService.Heartbeat:Connect(function()
+    local chosen, target
+    for _, m in ipairs(TPModes) do
+        if TPActive[m.key] then
+            local t, hold = m.getTarget()
+            if t then chosen, target = m, t break end
+            if hold then chosen = m break end
+        end
+    end
+
+    TP.hasTarget = chosen ~= nil
+    local char, hrp, hum = getChar()
+
+    -- release what the current mode does not need
+    if tpRotHum and not (chosen and chosen.rotateOff) then
+        pcall(function() tpRotHum.AutoRotate = true end)
+        tpRotHum = nil
+    end
+    if next(tpCache) and not (chosen and chosen.noclip) then restoreCollision(tpCache) end
+
+    if not chosen or not target then
+        _G.CurrentTPTarget = nil
+        return
+    end
+    if not hrp then return end
+
+    local targetHRP = target:FindFirstChild("HumanoidRootPart")
+    if not targetHRP then return end
+
+    _G.CurrentTPTarget = (chosen.key ~= "PlayerKill") and target or nil -- used by Auto TimeStop
+    if chosen.rotateOff and hum then
+        hum.AutoRotate = false
+        tpRotHum = hum
+    end
+    if chosen.noclip then applyNoclip(char, tpCache) end
+
+    hrp.AssemblyLinearVelocity = Vector3.zero
+    hrp.AssemblyAngularVelocity = Vector3.zero
+    local offset = calcOffset(targetHRP, chosen.position(), chosen.distance())
+    pcall(function()
+        hrp.CFrame = CFrame.new(targetHRP.Position + offset, targetHRP.Position)
+    end)
+end)
+
+--======================================================================--
+--                               MAIN TAB
+--======================================================================--
+TabMain:CreateSection({ name = "Auto Farm" })
+
+TabMain:CreateToggle({
+    name = "Auto Farm",
+    flag = "EverythingAutofarm",
+    callback = function(value)
+        autofarmEnabled = value
+        updateAutoFarmStatus()
+        if value then runItemFarm() end
+    end,
+})
+
+TabMain:CreateDropdown({
+    name = "Ignore Items (Autofarm)",
+    description = "Select items that the autofarm will ignore",
+    flag = "IgnoredAutofarmItems",
+    options = autofarmIgnoreOptions,
+    multiSelect = true,
+    callback = function(selected) ignoredAutofarmItems = selected or {} end,
+})
+
+TabMain:CreateSlider({
+    name = "Autofarm Speed",
+    flag = "AutofarmSpeed",
+    range = { 0.5, 40 },
+    increment = 0.5,
+    suffix = " items/s",
+    value = farmSpeed,
+    callback = function(v) farmSpeed = v end,
+})
+
+farmStatus = TabMain:CreateText({ name = "AutoFarm Status", text = "Off" })
+
+TabBosses:CreateSection({ name = "KillAura" })
+
+TabBosses:CreateToggle({
+    name = "KillAura Entities (Use TimeStop)",
+    flag = "KillAuraEntities",
+    callback = function(state)
+        autokillEnabled = state
+        if state then autokill() end
+    end,
+})
+
+TabBosses:CreateSlider({
+    name = "KillAura Distance",
+    flag = "KillAuraDistance",
+    range = { 1, 300 },
+    increment = 1,
+    suffix = " studs",
+    value = AK_DISTANCE,
+    callback = function(v) AK_DISTANCE = v end,
+})
+
+--// ---------------------------------------------------------------
+--//  TELEPORT SETTINGS (shared)
+--// ---------------------------------------------------------------
+TabBosses:CreateSection({ name = "Teleport Settings" })
+
+TabBosses:CreateText({
+    name = "Priority",
+    text = "Player Kill > Bosses > Hollows > Curses > Others > Living > Auto Farm",
+})
+
+TabBosses:CreateDropdown({
+    name = "Position",
+    description = "Where you stand relative to the target",
+    flag = "TPPosition",
+    options = positionOptions,
+    value = "Back",
+    callback = function(option) _G.TeleportPosition = singleValue(option) or "Back" end,
+})
+
+TabBosses:CreateSlider({
+    name = "Preset Distance",
+    description = "Distance used by Bosses / Hollows / Curses / Others",
+    flag = "PresetDistance",
+    range = { 0.1, 20 },
+    increment = 0.1,
+    suffix = " studs",
+    value = presetTPDistance,
+    callback = function(v) presetTPDistance = v end,
+})
+
+TabBosses:CreateSlider({
+    name = "Living Distance",
+    description = "Distance used by Living (Loop)",
+    flag = "TeleportDistance",
+    range = { 0.1, 20 },
+    increment = 0.1,
+    suffix = " studs",
+    value = livingTPDistance,
+    callback = function(v) livingTPDistance = v end,
+})
+
+--// ---------------------------------------------------------------
+--//  TP PRESETS (top = highest priority)
+--// ---------------------------------------------------------------
+TabBosses:CreateSection({ name = "TP Presets" })
+
+local presetFlags = {}
+
+local function makeTPPreset(label, list, rank)
+    table.insert(presetFlags, "TP" .. label)
+
+    TabBosses:CreateDivider({ text = rank .. " - " .. label })
+
+    TabBosses:CreateToggle({
+        name = "Teleport to " .. label,
+        flag = "TP" .. label,
+        callback = function(on) TPActive[label] = on end,
+    })
+
+    TabBosses:CreateDropdown({
+        name = "Select " .. label,
+        flag = "Select" .. label,
+        options = list,
+        multiSelect = true,
+        callback = function(sel) presetSelected[label] = sel or {} end,
+    })
+end
+
+makeTPPreset("Bosses", BOSSES_NPCS, 1)
+makeTPPreset("Hollows", HOLLOWS_NPCS, 2)
+makeTPPreset("Curses", CURSE_NPCS, 3)
+makeTPPreset("Others", OTHERS_NPCS, 4)
+
+--// ---------------------------------------------------------------
+--//  LIVING NPC (priority 5)
+--// ---------------------------------------------------------------
+TabBosses:CreateSection({ name = "Living NPC" })
+
+livingDropdown = TabBosses:CreateDropdown({
+    name = "Select Living",
+    flag = "LivingList",
+    options = livingNPCNames,
+    callback = function(option) selectedLivingNPC = singleValue(option) end,
+})
+refreshLivingNPCList()
+
+TabBosses:CreateButton({
+    name = "Refresh Living List",
+    callback = refreshLivingNPCList,
+})
+
+TabBosses:CreateToggle({
+    name = "Teleport (Loop)",
+    description = "Keeps you next to the selected NPC",
+    flag = "LivingTP",
+    callback = function(on) TPActive.Living = on end,
+})
+
+TabBosses:CreateButton({
+    name = "Teleport Once",
+    callback = function()
+        local char, hrp = getChar()
+        if not hrp then return end
+        local target = getLivingNPC(selectedLivingNPC)
+        local targetHRP = target and target:FindFirstChild("HumanoidRootPart")
+        if not targetHRP then return end
+
+        local cache = {}
+        applyNoclip(char, cache)
+        hrp.AssemblyLinearVelocity = Vector3.zero
+
+        local dist = ({ Back = 7.5, Front = 3, Up = 6.9, Down = 6.7 })[_G.TeleportPosition] or 7.5
+        hrp.CFrame = CFrame.new(targetHRP.Position + calcOffset(targetHRP, _G.TeleportPosition, dist), targetHRP.Position)
+
+        task.delay(0.15, function()
+            if char and char.Parent then restoreCollision(cache) end
+        end)
+    end,
+})
+
+TabBosses:CreateDivider({ line = false, spacing = 6 })
+
+TabBosses:CreateButton({
+    name = "Disable All Teleports",
+    description = "Turns off every preset and the Living loop",
+    callback = function()
+        for _, flag in ipairs(presetFlags) do window:Set(flag, false) end
+        window:Set("LivingTP", false)
+    end,
+})
+
+--======================================================================--
+--                                GUI TAB
+--======================================================================--
+TabGUI:CreateSection({ name = "GUI" })
+
+TabGUI:CreateButton({
+    name = "Open/Close Stand Storage",
+    callback = function()
+        local storage = LP.PlayerGui:FindFirstChild("StandStorage")
+        if storage then storage.Enabled = not storage.Enabled end
+    end,
+})
+
+TabGUI:CreateButton({
+    name = "Open/Close Shop",
+    callback = function()
+        local gui = LP.PlayerGui:FindFirstChild("ShopGUI")
+        local shop = gui and gui:FindFirstChild("Outer")
+        if not shop then return end
+        local openPos = UDim2.new(0.5, 0, 0.85, 0)
+        local closedPos = UDim2.new(0.5, 0, 1.8, 0)
+        shop.Position = (shop.Position == openPos) and closedPos or openPos
+    end,
+})
+
+TabGUI:CreateButton({
+    name = "Open/Close Seller",
+    callback = function()
+        local sellGUI = LP.PlayerGui:FindFirstChild("SellGUI")
+        if sellGUI then sellGUI.Enabled = not sellGUI.Enabled end
+    end,
+})
+
+--======================================================================--
+--                           AUTO EXCHANGE TAB
+--======================================================================--
+TabAutos:CreateSection({ name = "Selling" })
+
+TabAutos:CreateToggle({
+    name = "Auto Sell",
+    description = "Sell all items except ignored ones",
+    flag = "SellAll",
+    callback = function(state)
+        setLoop("AutoSell", state, function()
+            for _, item in ipairs(sellableItems) do
+                if not table.find(ignoredItems, item) then
+                    fireRemote({ "Shared", "Network", "GlobalUsedRemotes", "SellItem" }, item)
+                end
+                task.wait(0.1)
+            end
+        end, 0.5)
+    end,
+})
+
+TabAutos:CreateDropdown({
+    name = "Ignore Items",
+    description = "Select items that will NOT be sold",
+    flag = "IgnoredItems",
+    options = sellableItems,
+    multiSelect = true,
+    callback = function(selected) ignoredItems = selected or {} end,
+})
+
+TabAutos:CreateSection({ name = "Convert" })
+
+TabAutos:CreateButton({
+    name = "1 Breakthrough to 1500 Tokens",
+    callback = function() fireRemote({ "GlobalUsedRemotes", "TokenExchange" }, "B4T") end,
+})
+TabAutos:CreateButton({
+    name = "500 Tokens to 50k Cash",
+    callback = function() fireRemote({ "GlobalUsedRemotes", "TokenExchange" }, "T4C") end,
+})
+TabAutos:CreateButton({
+    name = "150k Cash to 200 Tokens",
+    callback = function() fireRemote({ "GlobalUsedRemotes", "TokenExchange" }, "C4T") end,
+})
+
+TabAutos:CreateSection({ name = "Arcade Pull" })
+
+TabAutos:CreateButton({
+    name = "Arcade 1 Pull",
+    callback = function() fireRemote({ "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 1) end,
+})
+TabAutos:CreateToggle({
+    name = "Auto Arcade 1 Pull",
+    flag = "AutoArcade1Pull",
+    callback = function(state)
+        setLoop("Arcade1", state, function()
+            fireRemote({ "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 1)
+        end, 1)
+    end,
+})
+TabAutos:CreateButton({
+    name = "Arcade 10 Pull",
+    callback = function() fireRemote({ "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 10) end,
+})
+TabAutos:CreateToggle({
+    name = "Auto Arcade 10 Pull",
+    flag = "AutoArcade10Pull",
+    callback = function(state)
+        setLoop("Arcade10", state, function()
+            fireRemote({ "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 10)
+        end, 2)
+    end,
+})
+
+TabAutos:CreateSection({ name = "Banner Pull" })
+
+do
+    local banner = "KaijuNo.8"
+    local function pullTen()
+        fireRemote({ "Shared", "Network", "GlobalUsedRemotes", "BannerPull" }, "Multi", banner)
+    end
+
+    TabAutos:CreateDropdown({
+        name = "Banner",
+        flag = "PullBanner",
+        options = { "KaijuNo.8" },
+        value = banner,
+        callback = function(selected) banner = singleValue(selected) or banner end,
+    })
+    TabAutos:CreateButton({ name = "Banner 10 Pull", callback = pullTen })
+    TabAutos:CreateToggle({
+        name = "Auto Banner 10 Pull",
+        flag = "AutoBanner10Pull",
+        callback = function(state) setLoop("Banner10", state, pullTen, 2) end,
+    })
+end
+
+TabAutos:CreateSection({ name = "DeathAnimation" })
+
+TabAutos:CreateButton({
+    name = "Purchase DeathAnim",
+    callback = function() fireRemote({ "GlobalUsedRemotes", "PurchaseDeathAnim" }, selectedDeathAnimValue) end,
+})
+TabAutos:CreateDropdown({
+    name = "Select Purchase Type",
+    description = "Choose the payment type",
+    flag = "DeathAnimValue",
+    options = { "$12,500 [Cash]", "75 [Token]" },
+    value = "$12,500 [Cash]",
+    callback = function(selected)
+        local v = singleValue(selected)
+        if v == "$12,500 [Cash]" then
+            selectedDeathAnimValue = "Cash"
+        elseif v == "75 [Token]" then
+            selectedDeathAnimValue = "Token"
+        end
+    end,
+})
+
+--======================================================================--
+--                             TELEPORTS TAB
+--======================================================================--
+TabTeleport:CreateSection({ name = "NPCs TP" })
+
+TabTeleport:CreateButton({
+    name = "Teleport To NPC",
+    description = "Teleport to selected NPC",
+    callback = function()
+        if not selectedNPC then return end
+        local folder = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild("NPCs")
+        local npc = folder and folder:FindFirstChild(selectedNPC)
+        if not npc then return end
+
+        local targetPart = npc:FindFirstChild("HumanoidRootPart")
+        if not targetPart then
+            for _, part in ipairs(npc:GetDescendants()) do
+                if part:IsA("BasePart") then targetPart = part break end
+            end
+        end
+        local _, hrp = getChar()
+        if not targetPart or not hrp then return end
+
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        local pos = targetPart.Position + Vector3.new(0, targetPart.Size.Y / 2 + 3, 0)
+        hrp.CFrame = CFrame.new(pos, pos + hrp.CFrame.LookVector)
+    end,
+})
+
+npcDropdown = TabTeleport:CreateDropdown({
+    name = "NPC List",
+    description = "Choose an NPC to teleport",
+    flag = "NPCList",
+    options = {},
+    callback = function(option) selectedNPC = singleValue(option) end,
+})
+refreshNPCList()
+
+TabTeleport:CreateButton({
+    name = "Refresh NPC List",
+    description = "Reload all NPCs from workspace",
+    callback = refreshNPCList,
+})
+
+TabTeleport:CreateSection({ name = "Area TP" })
+
+TabTeleport:CreateButton({
+    name = "Teleport To Area",
+    description = "Teleport to selected area",
+    callback = function()
+        if not selectedArea then return end
+        local folder = workspace:FindFirstChild("Locations")
+        local area = folder and folder:FindFirstChild(selectedArea)
+        local _, hrp = getChar()
+        if not area or not hrp then return end
+
+        local targetPart
+        if area:IsA("BasePart") then
+            targetPart = area
+        else
+            for _, v in ipairs(area:GetDescendants()) do
+                if v:IsA("BasePart") then targetPart = v break end
+            end
+        end
+        if not targetPart then return end
+
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        local pos = targetPart.Position + Vector3.new(0, 3, 0)
+        hrp.CFrame = CFrame.new(pos, pos + hrp.CFrame.LookVector)
+    end,
+})
+
+areaDropdown = TabTeleport:CreateDropdown({
+    name = "Area List",
+    description = "Choose an area to teleport",
+    flag = "AreaList",
+    options = {},
+    callback = function(option) selectedArea = singleValue(option) end,
+})
+refreshAreaList()
+
+TabTeleport:CreateButton({
+    name = "Refresh Area List",
+    description = "Reload all areas from workspace",
+    callback = refreshAreaList,
+})
+
+TabTeleport:CreateSection({ name = "Others" })
+
+TabTeleport:CreateButton({
+    name = "Teleport to Deku/Roland Spawner",
+    callback = function()
+        local _, hrp = getChar()
+        local map = workspace:FindFirstChild("Map")
+        local city = map and map:FindFirstChild("RuinedCity")
+        local spawnPart = city and city:FindFirstChild("Spawn")
+        if not hrp or not spawnPart then return end
+        hrp.CFrame = CFrame.new(spawnPart.Position) * (hrp.CFrame - hrp.CFrame.Position)
+    end,
+})
+
+TabTeleport:CreateButton({
+    name = "Teleport to Toji/LeiHeng Spawner",
+    callback = function()
+        local _, hrp = getChar()
+        local p = workspace:FindFirstChild("Map")
+        p = p and p:FindFirstChild("NewSakura")
+        p = p and p:FindFirstChild("TojiArena")
+        p = p and p:FindFirstChild("BriefCase")
+        p = p and p:FindFirstChild("Main")
+        if not hrp or not p then return end
+        hrp.CFrame = CFrame.new(p.Position + Vector3.new(0, 5, 0)) * (hrp.CFrame - hrp.CFrame.Position)
+    end,
+})
+
+--======================================================================--
+--                            AUTO MOVES TAB
+--======================================================================--
+TabKeys:CreateSection({ name = "Auto Combat" })
+
+local combat = { on = false, selected = { "Auto M1", "AutoMoves" } }
+
+local function combatHas(name)
+    return table.find(combat.selected, name) ~= nil
+end
+
+local function applyCombat()
+    local m1On = combat.on and combatHas("Auto M1")
+    local movesOn = combat.on and combatHas("AutoMoves")
+
+    if m1On then
+        M1.warned = false
+        m1Resolve(true)
+    end
+
+    setLoop("AutoM1", m1On, function()
+        if M1.mode ~= "Specific only" then pressM1Remote() end
+        if M1.mode ~= "Generic only" then m1FireSpecific() end
+    end, function() return M1.delay end)
+
+    setLoop("AutoMoves", movesOn, function()
+        for _, keyName in ipairs(selectedKeys) do
+            local key = keyMap[keyName]
+            if key then
+                VIM:SendKeyEvent(true, key, false, game)
+                task.wait(delayBetweenKeys)
+                VIM:SendKeyEvent(false, key, false, game)
+            end
+        end
+    end, function() return delayBetweenCycles end)
+end
+
+TabKeys:CreateToggle({
+    name = "Auto Combat",
+    description = "Master switch for everything selected below",
+    flag = "AutoCombat",
+    callback = function(state)
+        combat.on = state
+        applyCombat()
+    end,
+})
+
+TabKeys:CreateDropdown({
+    name = "Auto Features",
+    description = "Choose what the master switch controls",
+    flag = "AutoCombatSelect",
+    options = { "Auto M1", "AutoMoves" },
+    value = combat.selected,
+    multiSelect = true,
+    callback = function(sel)
+        combat.selected = sel or {}
+        applyCombat()
+    end,
+})
+
+--// Auto M1 settings
+TabKeys:CreateDivider({ text = "Auto M1" })
+
+TabKeys:CreateDropdown({
+    name = "M1 Mode",
+    flag = "AutoM1Mode",
+    options = { "Hybrid (Generic + Specific)", "Generic only", "Specific only" },
+    value = M1.mode,
+    callback = function(selected) M1.mode = singleValue(selected) or M1.mode end,
+})
+
+TabKeys:CreateSlider({
+    name = "M1 Delay",
+    flag = "AutoM1Delay",
+    range = { 0.03, 1 },
+    increment = 0.01,
+    suffix = "s",
+    value = M1.delay,
+    callback = function(v) M1.delay = v end,
+})
+
+m1Scan()
+do
+    local opts = { "Auto", "All kits (fallback)" }
+    for _, n in ipairs(M1.names) do table.insert(opts, n) end
+    M1.dropdown = TabKeys:CreateDropdown({
+        name = "M1 Character Remote",
+        description = "Auto detects your character. Pick one manually if it fails.",
+        flag = "AutoM1Override",
+        options = opts,
+        value = "Auto",
+        callback = function(selected)
+            M1.override = singleValue(selected) or "Auto"
+            m1Resolve(true)
+        end,
+    })
+end
+
+M1.status = TabKeys:CreateText({ name = "M1 Remote In Use", text = "none" })
+
+M1Learn.status = TabKeys:CreateText({
+    name = "M1 Generic Packet",
+    text = M1Learn.hooked and "not learned (using fixed ids)" or "hook unavailable (using fixed ids)",
+})
+
+TabKeys:CreateButton({
+    name = "Reset Learned M1",
+    description = "Forget the captured packet, then click M1 once to learn it again",
+    callback = function()
+        table.clear(M1Learn.packets)
+        m1LearnStatus()
+    end,
+})
+
+TabKeys:CreateButton({
+    name = "Refresh M1 Remotes",
+    callback = function()
+        m1Scan()
+        local opts = { "Auto", "All kits (fallback)" }
+        for _, n in ipairs(M1.names) do table.insert(opts, n) end
+        M1.dropdown:Refresh(opts)
+        M1.override = "Auto"
+        M1.dropdown:Set("Auto", true)
+        m1Resolve(true)
+    end,
+})
+
+--// AutoMoves settings
+TabKeys:CreateDivider({ text = "AutoMoves" })
+
+TabKeys:CreateDropdown({
+    name = "Select Keys",
+    flag = "AutoMovesKeys",
+    options = { "Q", "E", "R", "T", "Y", "G", "H", "J", "V", "B", "Z" },
+    value = selectedKeys,
+    multiSelect = true,
+    callback = function(values) selectedKeys = values or {} end,
+})
+
+TabKeys:CreateSlider({
+    name = "Delay Between Keys (Seconds)",
+    flag = "AutoMovesKeyDelay",
+    range = { 0.1, 5 },
+    increment = 0.1,
+    suffix = "s",
+    value = delayBetweenKeys,
+    callback = function(value) delayBetweenKeys = value end,
+})
+
+TabKeys:CreateSection({ name = "Others" })
+
+TabKeys:CreateToggle({
+    name = "Auto TimeStop (Require StopSign)",
+    flag = "PressH",
+    callback = function(state)
+        setLoop("AutoTS", state, function()
+            if not TP.hasTarget then return end
+
+            local _, hrp = getChar()
+            local target = _G.CurrentTPTarget
+            local thrp = target and target:FindFirstChild("HumanoidRootPart")
+            if not hrp or not thrp then return end
+            if (hrp.Position - thrp.Position).Magnitude > 15 then return end
+
+            local now = os.clock()
+            if now - lastPressH < 7 then return end
+            lastPressH = now
+            pressHRemote()
+        end, 0.1)
+    end,
+})
+
+TabKeys:CreateToggle({
+    name = "Auto Block",
+    flag = "AutoBlock",
+    callback = function(state)
+        autoBlockEnabled = state
+        if state then
+            autoParryEnabled = false
+            startBlockLoop()
+        else
+            releaseBlock()
+        end
+    end,
+})
+
+TabKeys:CreateToggle({
+    name = "Auto Parry",
+    flag = "AutoParry",
+    callback = function(state)
+        autoParryEnabled = state
+        if state then
+            autoBlockEnabled = false
+            startBlockLoop()
+        else
+            releaseBlock()
+        end
+    end,
+})
+
+LP.CharacterAdded:Connect(function()
+    holdingBlock = false
+    updateWarp()
+    task.wait(1)
+    if autoBlockEnabled or autoParryEnabled then startBlockLoop() end
+end)
+
+TabKeys:CreateToggle({
+    name = "Auto Dash",
+    flag = "AutoDash",
+    callback = function(state)
+        setLoop("AutoDash", state, function()
+            local remote = getRemote("GlobalUsedRemotes", "Dash")
+            if remote then
+                remote:FireServer("W", Vector3.new(-9289.0234375, 801.41088867188, 8885.1748046875))
+            end
+        end, 0.1)
+    end,
+})
+
+--======================================================================--
+--                              QUESTS TAB
+--======================================================================--
+TabQuests:CreateSection({ name = "Daily Quest" })
+
+TabQuests:CreateButton({
+    name = "Daily Quest",
+    callback = function() fireRemote({ "GlobalUsedRemotes", "GetDailyQuest" }) end,
+})
+TabQuests:CreateButton({
+    name = "Claim Daily Quest",
+    callback = function() fireRemote({ "QuestRemotes", "ClaimQuest" }, 11) end,
+})
+
+TabQuests:CreateSection({ name = "Main Quests" })
+
+TabQuests:CreateButton({
+    name = "Anubis Quest ($1k)",
+    callback = function() fireRemote({ "QuestRemotes", "AcceptQuest" }, 1) end,
+})
+
+--======================================================================--
+--                            LOCAL PLAYER TAB
+--======================================================================--
+TabLP:CreateSection({ name = "Local Player" })
+
+TabLP:CreateSlider({
+    name = "Walkspeed (Set to 16 to disable)",
+    flag = "Walkspeed",
+    range = { 16, 500 },
+    increment = 1,
+    value = 16,
+    callback = function(value) defaultWalkSpeed = value end,
+})
+
+TabLP:CreateSlider({
+    name = "Jumppower (Set to 50 to disable)",
+    flag = "Jumppower",
+    range = { 50, 500 },
+    increment = 1,
+    value = 50,
+    callback = function(value) defaultJumpPower = value end,
+})
+
+task.spawn(function()
+    while true do
+        task.wait()
+        local _, _, hum = getChar()
+        if hum then
+            if defaultWalkSpeed > 16 and hum.WalkSpeed ~= defaultWalkSpeed then
+                hum.WalkSpeed = defaultWalkSpeed
+            end
+            if defaultJumpPower > 50 and hum.JumpPower ~= defaultJumpPower then
+                hum.JumpPower = defaultJumpPower
+            end
+        end
+    end
+end)
+
+TabLP:CreateButton({
+    name = "Respawn",
+    callback = function()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid then return end
+
+        local oldPosition = hrp.Position
+        local camera = workspace.CurrentCamera
+        local oldCameraCFrame = camera.CFrame
+
+        humanoid:TakeDamage(humanoid.Health)
+
+        camera.CameraType = Enum.CameraType.Scriptable
+        camera.CFrame = oldCameraCFrame
+
+        LP.CharacterAdded:Once(function(newChar)
+            local newHRP = newChar:WaitForChild("HumanoidRootPart")
+            newChar:WaitForChild("Humanoid")
+            newHRP.CFrame = CFrame.new(oldPosition)
+            camera.CameraType = Enum.CameraType.Custom
+        end)
+    end,
+})
+
+do
+    local antiAFKConnection
+    TabLP:CreateButton({
+        name = "Anti-AFK",
+        callback = function()
+            if antiAFKConnection then return end
+            local VirtualUser = game:GetService("VirtualUser")
+            antiAFKConnection = LP.Idled:Connect(function()
+                VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+                task.wait(1)
+                VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+            end)
+        end,
+    })
+end
+
+TabLP:CreateButton({
+    name = "Server Hop",
+    callback = function()
+        local okReq, servers = pcall(function()
+            return HttpService:JSONDecode(game:HttpGet(
+                "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
+            )).data
+        end)
+        if not okReq then return warn("[Carnation] Server hop failed:", servers) end
+        for _, v in ipairs(servers) do
+            if v.playing < v.maxPlayers and v.id ~= game.JobId then
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, v.id)
+                break
+            end
+        end
+    end,
+})
+
+--======================================================================--
+--                               EXTRAS TAB
+--======================================================================--
+TabMisc:CreateSection({ name = "Theme" })
+
+do
+    local themeNames = { "Blood", "Halloween", "Christmas", "The Middle", "Dihui Star", "Ryoshu", "The Ring", "The Index", "The Thumb", "Ricardo", "Sancho", "Default", "Cobalt", "Ember", "Amethyst", "Frost", "Rose" }
+    TabMisc:CreateDropdown({
+        name = "UI Theme",
+        flag = "UITheme",
+        options = themeNames,
+        value = "Blood",
+        callback = function(selected)
+            local name = singleValue(selected)
+            if not name then return end
+            window:ChangeTheme(customThemes[name] or name:lower())
+        end,
+    })
+end
+
+TabMisc:CreateSection({ name = "ESP" })
+
+TabMisc:CreateToggle({ name = "Box",      flag = "ESP_Box",      callback = function(s) ESP_BOX = s end })
+TabMisc:CreateToggle({ name = "Tracer",   flag = "ESP_Tracer",   callback = function(s) ESP_TRACER = s end })
+TabMisc:CreateToggle({ name = "Name",     flag = "ESP_Name",     callback = function(s) ESP_NAME = s end })
+TabMisc:CreateToggle({ name = "Distance", flag = "ESP_Distance", callback = function(s) ESP_DISTANCE = s end })
+TabMisc:CreateToggle({ name = "Health",   flag = "ESP_Health",   callback = function(s) ESP_HEALTH = s end })
+
+TabMisc:CreateColorPicker({
+    name = "ESP Color",
+    flag = "ESP_Color",
+    color = espColor,
+    callback = function(color) espColor = color end,
+})
+
+TabMisc:CreateSection({ name = "External Scripts" })
+
+local function loadExternal(url)
+    local okLoad, err = pcall(function() loadstring(game:HttpGet(url))() end)
+    if not okLoad then warn("[Carnation] External script failed:", err) end
+end
+
+TabMisc:CreateButton({
+    name = "Nameless Admin",
+    callback = function() loadExternal("https://rawscripts.net/raw/Universal-Script-nameless-admin-15646") end,
+})
+TabMisc:CreateButton({
+    name = "TurtleSpy",
+    callback = function() loadExternal("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/main/Turtle%20Spy.lua") end,
+})
+TabMisc:CreateButton({
+    name = "RemoteSpy",
+    callback = function() loadExternal("https://raw.githubusercontent.com/FilteringEnabled/NamelessAdmin/main/Source") end,
+})
+TabMisc:CreateButton({
+    name = "DEX++ Explorer",
+    callback = function() loadExternal("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/DexPlusBackup.luau") end,
+})
+
+TabMisc:CreateSection({ name = "Lighting" })
+
+TabMisc:CreateDropdown({
+    name = "Lighting Technology",
+    flag = "Lighting_Technology",
+    options = technologyList,
+    callback = function(selected)
+        local name = singleValue(selected)
+        if name and Enum.Technology[name] then
+            Lighting.Technology = Enum.Technology[name]
+        end
+    end,
+})
+
+TabMisc:CreateButton({
+    name = "Remove Blur",
+    callback = function()
+        local count = 0
+        for _, v in ipairs(Lighting:GetDescendants()) do
+            if v:IsA("BlurEffect") or string.find(string.lower(v.Name), "blur") then
+                v:Destroy()
+                count += 1
+            end
+        end
+        print("Success: " .. count .. " Blur effects were deleted.")
+    end,
+})
+
+TabMisc:CreateButton({
+    name = "Remove Every Effect",
+    callback = function() Lighting:ClearAllChildren() end,
+})
+
+--======================================================================--
+--                            HALLOWEEN EVENT TAB
+--======================================================================--
+TabEvent:CreateSection({ name = "BloodStone Event" })
+
+TabEvent:CreateButton({
+    name = "Open BloodStone Shop",
+    callback = function()
+        local shop = LP.PlayerGui:FindFirstChild("OrnamentShop")
+        if shop then shop.Enabled = not shop.Enabled end
+    end,
+})
+
+TabEvent:CreateButton({
+    name = "Exchange BloodStone",
+    callback = function() fireRemote({ "ABCRemotes", "Exchange" }, true) end,
+})
+
+TabEvent:CreateToggle({
+    name = "Auto Exchange BloodStone",
+    flag = "AutoExchangeBloodStone",
+    callback = function(state)
+        setLoop("AutoExchange", state, function()
+            fireRemote({ "ABCRemotes", "Exchange" }, true)
+        end, 1)
+    end,
+})
+
+TabEvent:CreateSection({ name = "Auto Stand" })
+
+do
+    local on, fails, rejected = false, 0, {}
+    local toggle, status
+
+    local function clean(s) return (tostring(s):lower():gsub("[^%w]", "")) end
+
+    local function getStand()
+        local data = LP:FindFirstChild("Data")
+        local value = data and data:FindFirstChild("StandName")
+        if value then return clean(value.Value), value.Value end
+    end
+
+    local function turnOff(message)
+        on = false
+        stopLoop("AutoStand")
+        toggle:Set(false, true)
+        status:Set(message)
+    end
+
+    local function step()
+        local stand, rawName = getStand()
+        if not stand then return end
+
+        local item
+        if stand == "" or stand == "none" or stand == "standless" then
+            item = "Arrow"
+        elseif rejected[stand] then
+            item = "Rokakaka"
+        else
+            turnOff("Kept: " .. rawName)
+            return
+        end
+
+        status:Set("Using " .. item)
+        fireRemote({ "Shared", "Network", "UseItem", item })
+
+        -- wait for the stand to change before using another item
+        local started = os.clock()
+        while on and getStand() == stand and os.clock() - started < 10 do task.wait(0.2) end
+        if not on then return end
+
+        if getStand() == stand then
+            fails += 1
+            if fails >= 3 then turnOff("Stopped: check that you have " .. item) end
+        else
+            fails = 0
+            task.wait(2)
+        end
+    end
+
+    -- forgetState: not saved, so it never spends items by itself on join
+    toggle = TabEvent:CreateToggle({
+        name = "Auto Stand",
+        forgetState = true,
+        callback = function(state)
+            on, fails = state, 0
+            setLoop("AutoStand", state, step, 0.5)
+        end,
+    })
+
+    TabEvent:CreateDropdown({
+        name = "Stands to Reroll",
+        description = "Selected stands are removed with Rokakaka",
+        flag = "AutoStandRejected",
+        options = { "Star Platinum", "Shadow The World", "The Hand", "King Crimson",
+            "Gold Experience", "White Snake", "Crazy Diamond", "Metallica", "Emperor" },
+        multiSelect = true,
+        callback = function(selected)
+            table.clear(rejected)
+            for _, name in ipairs(selected or {}) do rejected[clean(name)] = true end
+        end,
+    })
+
+    status = TabEvent:CreateText({ name = "Auto Stand Status", text = "Stopped" })
+end
+
+TabEvent:CreateSection({ name = "Bosses" })
+
+do
+    local NAMES_URL = "https://raw.githubusercontent.com/4glitch/a1-bv1/refs/heads/main/yes"
+    local standNames = nil
+    local sawDeku, sawRoland, pendingTurnIn, pickedGrace, movesOn = false, false, false, false, false
+    local dropUntil, lastLog = 0, ""
+    local statusText, infoText
+
+    local function clean(s) return (tostring(s):lower():gsub("[^%w]", "")) end
+
+    local function log(message)
+        if message ~= lastLog then
+            lastLog = message
+            print("[Bosses] " .. message)
+            statusText:Set(message)
+        end
+    end
+
+    local function getData(name)
+        local data = LP:FindFirstChild("Data")
+        local value = data and data:FindFirstChild(name)
+        return value and value.Value
+    end
+
+    local function currentStand() return tostring(getData("StandName") or "?") end
+
+    -- stand checks
+    local function isStage3(name) return clean(name) == "oneforallstage3" end
+    local function isStage4(name) return clean(name) == "oneforallstage4" end
+    local function isNursefather(name)
+        local k = clean(name)
+        return k:find("blacksilence", 1, true) ~= nil and k:find("indexnursefather", 1, true) ~= nil
+    end
+
+    -- stand list: game module first, raw file as fallback
+    local function getStandNames()
+        if standNames then return standNames end
+        local okList, result = pcall(function()
+            return require(ReplicatedStorage.Shared.Framework.StandName)
+        end)
+        if not okList or type(result) ~= "table" then
+            okList, result = pcall(function() return loadstring(game:HttpGet(NAMES_URL))() end)
+        end
+        if okList and type(result) == "table" then standNames = result end
+        return standNames or {}
+    end
+
+    -- every value named Slot<number> inside Data, however many there are
+    local function getSlots()
+        local slots = {}
+        local data = LP:FindFirstChild("Data")
+        for _, value in ipairs(data and data:GetDescendants() or {}) do
+            local number = value:IsA("ValueBase") and tonumber(value.Name:match("^Slot(%d+)$"))
+            if number then
+                local raw = value.Value
+                local index = tonumber(raw)
+                local name = index and getStandNames()[index] or tostring(raw)
+                table.insert(slots, { number = number, raw = raw, name = name })
+            end
+        end
+        table.sort(slots, function(x, y) return x.number < y.number end)
+        return slots
+    end
+
+    local function equip(matches, label)
+        if matches(currentStand()) then return true end
+        for _, slot in ipairs(getSlots()) do
+            local i, name = slot.number, slot.name
+            if matches(name) then
+                log("Equipping " .. name .. " (Slot" .. i .. ")")
+                if i <= 3 then
+                    fireRemote({ "Shared", "Network", "StorageRemote", "Slot" .. i })
+                else
+                    fireRemote({ "Shared", "Network", "StorageRemote", "UseStorageExtra" }, "Slot" .. i)
+                end
+                local started = os.clock()
+                while not matches(currentStand()) and os.clock() - started < 5 do task.wait(0.2) end
+                task.wait(1)
+                return matches(currentStand())
+            end
+        end
+        log("Could not find " .. label .. " in the slots")
+        return false
+    end
+
+    local function hasGrace()
+        for _, container in ipairs({ LP:FindFirstChild("Backpack"), LP.Character }) do
+            for _, item in ipairs(container and container:GetChildren() or {}) do
+                if clean(item.Name) == "oasgrace" then return true end
+            end
+        end
+        return false
+    end
+
+    local function useGrace()
+        if not (pickedGrace or hasGrace()) then
+            log("Stage 3, but no OA's Grace in the inventory")
+            return
+        end
+        log("Using OA's Grace")
+        fireRemote({ "Shared", "Network", "UseItem", "OFA" })
+        local started = os.clock()
+        while isStage3(currentStand()) and os.clock() - started < 8 do task.wait(0.2) end
+        if not isStage3(currentStand()) then pickedGrace = false end
+        task.wait(2)
+    end
+
+    local function ensureStage4()
+        local stand = currentStand()
+        if isStage4(stand) then return true end
+        if isStage3(stand) then
+            useGrace()
+        elseif not equip(isStage4, "One for All [Stage 4]") then
+            equip(isStage3, "One for All [Stage 3]") -- the next cycle uses the Grace
+        end
+        return isStage4(currentStand())
+    end
+
+    -- looks for "33" in the quest folder (inside Data or in the player)
+    local function hasQuest()
+        local data = LP:FindFirstChild("Data")
+        local folders = {
+            data and data:FindFirstChild("Quests"),
+            data and data:FindFirstChild("QuestFolder"),
+            LP:FindFirstChild("QuestFolder"),
+        }
+        for i = 1, 3 do
+            if folders[i] and folders[i]:FindFirstChild("33") then return true end
+        end
+        return false
+    end
+
+    local function ensureQuest()
+        if hasQuest() then return true end
+        log("Accepting quest 33")
+        fireRemote({ "Shared", "Network", "QuestRemotes", "AcceptQuest" }, 33)
+        local started = os.clock()
+        while not hasQuest() and os.clock() - started < 3 do task.wait(0.2) end
+        return hasQuest()
+    end
+
+    local function turnInQuest()
+        log("Claiming quest 33")
+        fireRemote({ "Shared", "Network", "QuestRemotes", "ClaimQuest" }, 33)
+        local started = os.clock()
+        while hasQuest() and os.clock() - started < 3 do task.wait(0.2) end
+        ensureQuest() -- only accepts again once 33 left the folder
+    end
+
+    local function findBoss(name)
+        local living = getLiving()
+        for _, m in ipairs(living and living:GetChildren() or {}) do
+            if m.Name == name and not Players:GetPlayerFromCharacter(m) and aliveModel(m) then return m end
+        end
+    end
+
+    local function findDrop(folderName, itemName)
+        local folder = workspace:FindFirstChild(folderName)
+        return folder and folder:FindFirstChild(itemName)
+    end
+
+    local function firePrompt(prompt)
+        prompt.HoldDuration = 0
+        if fireproximityprompt then
+            fireproximityprompt(prompt)
+        else
+            prompt:InputHoldBegin()
+            task.wait()
+            prompt:InputHoldEnd()
+        end
+    end
+
+    local function pickup(item)
+        local prompt = item:FindFirstChildWhichIsA("ProximityPrompt", true)
+        local part = item:IsA("BasePart") and item or item:FindFirstChildWhichIsA("BasePart", true)
+        local _, hrp = getChar()
+        if not (prompt and part and hrp) then return false end
+        log("Picking up " .. item.Name)
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 3, 0))
+        task.wait(0.25)
+        firePrompt(prompt)
+        task.wait(0.5)
+        return item.Parent == nil
+    end
+
+    -- uses the settings from the Auto Moves tab (Auto Features, M1 Mode, M1 Delay, Select Keys)
+    local function setMoves(state)
+        if movesOn == state then return end
+        movesOn = state
+
+        if state then
+            M1.warned = false
+            m1Resolve(true)
+        end
+
+        setLoop("BossM1", state, function()
+            if not combatHas("Auto M1") then return end
+            if M1.mode ~= "Specific only" then pressM1Remote() end
+            if M1.mode ~= "Generic only" then m1FireSpecific() end
+        end, function() return M1.delay end)
+
+        setLoop("BossMoves", state, function()
+            if not combatHas("AutoMoves") then return end
+            for _, keyName in ipairs(selectedKeys) do
+                local key = keyMap[keyName]
+                if key and movesOn then
+                    VIM:SendKeyEvent(true, key, false, game)
+                    task.wait(delayBetweenKeys)
+                    VIM:SendKeyEvent(false, key, false, game)
+                end
+            end
+        end, function() return delayBetweenCycles end)
+    end
+
+    local platform = nil
+
+    local function removePlatform()
+        if platform then platform:Destroy() platform = nil end
+    end
+
+    -- stands on an invisible platform 30 studs above the spawn
+    local function standOnPlatform(spawnPart)
+        if not (platform and platform.Parent) then
+            platform = Instance.new("Part")
+            platform.Name = "CarnationPlatform"
+            platform.Size = Vector3.new(14, 1, 14)
+            platform.Anchored = true
+            platform.Transparency = 1
+            platform.Parent = workspace
+        end
+        platform.Position = spawnPart.Position + Vector3.new(0, 30, 0)
+
+        local _, hrp = getChar()
+        local goal = platform.Position + Vector3.new(0, 3.5, 0)
+        if hrp and (hrp.Position - goal).Magnitude > 6 then
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.CFrame = CFrame.new(goal) * hrp.CFrame.Rotation
+        end
+    end
+
+    local function fightDeku(deku, spawnPart)
+        log("Killing Deku")
+        sawDeku = true
+        BF.target = nil
+        if spawnPart then standOnPlatform(spawnPart) end
+        task.wait(0.4)
+        local hum = deku:FindFirstChildOfClass("Humanoid")
+        if BF.on and hum then hum.Health = 0 end -- same method as KillAura
+    end
+
+    local function step()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then
+            BF.target = nil
+            setMoves(false)
+            return
+        end
+
+        local spawnPart = workspace:FindFirstChild("Map")
+        spawnPart = spawnPart and spawnPart:FindFirstChild("RuinedCity")
+        spawnPart = spawnPart and spawnPart:FindFirstChild("Spawn")
+        local hope = spawnPart and spawnPart:FindFirstChild("ProximityPrompt")
+        local despair = spawnPart and spawnPart:FindFirstChild("ProximityPromptB")
+        if hope then hope.HoldDuration = 0 end
+        if despair then despair.HoldDuration = 0 end
+
+        infoText:Set("Stand: " .. currentStand()
+            .. " | Quest 33: " .. (hasQuest() and "yes" or "no")
+            .. " | Hope: " .. tostring(hope ~= nil and hope.Enabled)
+            .. " | Despair: " .. tostring(despair ~= nil and despair.Enabled))
+
+        -- 1) Roland alive: stay 7 studs above with moves on
+        local roland = findBoss("Roland")
+        if roland then
+            log("Fighting Roland")
+            sawRoland = true
+            BF.target, BF.distance = roland, 7
+            setMoves(true)
+            return
+        end
+        setMoves(false)
+        if sawRoland then
+            sawRoland, pendingTurnIn = false, true
+            dropUntil = os.clock() + 8
+        end
+
+        -- 2) gloves and quest turn-in
+        BF.target = nil
+        local gloves = findDrop("Item", "Gloves")
+        if gloves then
+            if pickup(gloves) then dropUntil = 0 end
+            return
+        end
+        if pendingTurnIn then
+            if os.clock() < dropUntil then log("Waiting for the gloves") return end
+            pendingTurnIn = false
+            turnInQuest()
+            return
+        end
+
+        -- 3) Deku and OA's Grace
+        local deku = findBoss("Deku")
+        if deku then fightDeku(deku, spawnPart) return end
+        if sawDeku then
+            sawDeku = false
+            dropUntil = os.clock() + 8
+        end
+        local grace = findDrop("Item2", "OA's Grace")
+        if grace then
+            if pickup(grace) then pickedGrace, dropUntil = true, 0 end
+            return
+        end
+        if os.clock() < dropUntil then log("Waiting for OA's Grace") return end
+        if isStage3(currentStand()) and (pickedGrace or hasGrace()) then useGrace() return end
+
+        -- 4) spawn the next boss
+        if not spawnPart then log("Spawn not loaded, go to RuinedCity") return end
+        local prompt
+        if despair and despair.Enabled then
+            ensureQuest() -- if the quest fails, the farm keeps going
+            if not equip(isNursefather, "Black Silence Nursefather") then return end
+            prompt = despair
+        elseif hope and hope.Enabled then
+            ensureQuest()
+            if not ensureStage4() then return end
+            prompt = hope
+        else
+            log("No active prompt, waiting")
+            return
+        end
+
+        local _, curHRP = getChar()
+        if not BF.on or not curHRP or not prompt.Enabled then return end
+        log("Interacting with " .. (prompt == despair and "Despair" or "Hope"))
+        curHRP.AssemblyLinearVelocity = Vector3.zero
+        curHRP.CFrame = spawnPart.CFrame + Vector3.new(0, 3, 0)
+        task.wait(0.25)
+        firePrompt(prompt)
+        task.wait(1.5)
+    end
+
+    TabEvent:CreateToggle({
+        name = "Auto Farm Bosses (Deku + Roland)",
+        flag = "AutoFarmBosses",
+        callback = function(state)
+            BF.on, BF.target = state, nil
+            TPActive.BossFarm = state
+            sawDeku, sawRoland, pendingTurnIn, dropUntil, lastLog = false, false, false, 0, ""
+            setMoves(false)
+            if not state then removePlatform() end
+            setLoop("BossFarm", state, function()
+                local okStep, err = pcall(step)
+                if not okStep then log("Error: " .. tostring(err)) end
+            end, 0.2)
+            if not state and statusText then statusText:Set("Stopped") end
+        end,
+    })
+
+    statusText = TabEvent:CreateText({ name = "Debug: Action", text = "Stopped" })
+    infoText = TabEvent:CreateText({ name = "Debug: Info", text = "-" })
+
+    TabEvent:CreateButton({
+        name = "Debug: List Slots (F9)",
+        callback = function()
+            print("[Bosses] StandName = " .. currentStand())
+            for _, slot in ipairs(getSlots()) do
+                print("[Bosses] Slot" .. slot.number .. " = " .. tostring(slot.raw) .. " -> " .. slot.name)
+            end
+        end,
+    })
+
+    TabEvent:CreateButton({
+        name = "Debug: Equip OFA Stage 4",
+        callback = function() equip(isStage4, "One for All [Stage 4]") end,
+    })
+
+    TabEvent:CreateButton({
+        name = "Debug: Equip Black Silence",
+        callback = function() equip(isNursefather, "Black Silence Nursefather") end,
+    })
+end
+
+TabEvent:CreateSection({ name = "Q3Boss" })
+
+TabEvent:CreateToggle({
+    name = "TP Q3Boss",
+    description = "Teleport priority: right after Bosses",
+    flag = "TPQ3Boss",
+    callback = function(state) TPActive.Q3Boss = state end,
+})
+
+local function findMeat()
+    local backpack = LP:FindFirstChild("Backpack")
+    return backpack and backpack:FindFirstChild("Ultra Premium BBQ Meat")
+end
+
+local function getBossSpawn()
+    local map = workspace:FindFirstChild("Map")
+    local city = map and map:FindFirstChild("RuinedCity")
+    return city and city:FindFirstChild("Spawn")
+end
+
+TabEvent:CreateToggle({
+    name = "AutoSpawn Q3Boss",
+    flag = "AutoSpawnQ3Boss",
+    callback = function(state)
+        setLoop("AutoSpawnQ3", state, function()
+            local _, hrp, humanoid = getChar()
+            if not hrp then return end
+
+            local living = getLiving()
+            if living and living:FindFirstChild("Q3Boss") then
+                if humanoid then humanoid:UnequipTools() end
+                return
+            end
+
+            local meat = findMeat()
+            if not meat then return end
+            if humanoid then humanoid:EquipTool(meat) end
+
+            local spawn = getBossSpawn()
+            if spawn then
+                hrp.CFrame = spawn.CFrame
+                for _, prompt in ipairs(spawn:GetDescendants()) do
+                    if prompt:IsA("ProximityPrompt") then activatePrompt(prompt) end
+                end
+            end
+        end, 0.1)
+    end,
+})
+
+autoQ3Toggle = TabEvent:CreateToggle({
+    name = "Auto Q3Boss (Spawn + Farm)",
+    flag = "AutoQ3Boss",
+    callback = function(state)
+        setLoop("AutoQ3", state, function()
+            local _, hrp, humanoid = getChar()
+            local living = getLiving()
+            if not hrp or not living then return end
+
+            local boss = living:FindFirstChild("Q3Boss")
+            if not boss then
+                local meat = findMeat()
+                if not meat then
+                    stopLoop("AutoQ3")
+                    if autoQ3Toggle then autoQ3Toggle:Set(false, true) end
+                    return
+                end
+                if humanoid then humanoid:EquipTool(meat) end
+
+                local spawn = getBossSpawn()
+                if spawn then
+                    hrp.CFrame = spawn.CFrame
+                    for _, prompt in ipairs(spawn:GetDescendants()) do
+                        if prompt:IsA("ProximityPrompt") then activatePrompt(prompt) end
+                    end
+                end
+                return
+            end
+
+            local bossHRP = boss:FindFirstChild("HumanoidRootPart")
+            local bossHum = boss:FindFirstChild("Humanoid")
+            if not bossHRP or not bossHum then return end
+
+            hrp.CFrame = bossHRP.CFrame - bossHRP.CFrame.LookVector * 7.5
+            if bossHum.Health > 0 then bossHum.Health = 0 end
+        end, 0.1)
+    end,
+})
+
+--======================================================================--
+--                              AUTO KILL TAB
+--======================================================================--
+TabAutoKill:CreateSection({ name = "AutoKill" })
+
+TabAutoKill:CreateToggle({
+    name = "AutoKill",
+    description = "Top teleport priority. Keeps following the target through death and respawn.",
+    flag = "AutoKillPlayerLoop",
+    callback = function(state)
+        PlayerLoopActive = state
+        TPActive.PlayerKill = state
+        updatePlayerLoopStatus()
+    end,
+})
+
+TabAutoKill:CreateButton({
+    name = "Teleport To Player",
+    description = "Teleport to selected Player",
+    callback = function()
+        local targetChar = getSelectedPlayerCharacter()
+        local _, hrp = getChar()
+        local targetHRP = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+        if hrp and targetHRP then
+            hrp.CFrame = targetHRP.CFrame + Vector3.new(0, 3, 0)
+        end
+    end,
+})
+
+TabAutoKill:CreateDropdown({
+    name = "Position",
+    flag = "AutoKillPosition",
+    options = positionOptions,
+    value = "Back",
+    callback = function(pos)
+        playerLoopPosition = singleValue(pos) or "Back"
+        updatePlayerLoopStatus()
+    end,
+})
+
+scanPlayers()
+playerDropdown = TabAutoKill:CreateDropdown({
+    name = "Select Player",
+    description = "Choose a player to target",
+    flag = "PlayerList",
+    options = playerNames,
+    callback = function(selected)
+        selectedPlayerLoop = singleValue(selected)
+        selectedPlayerObj = findPlayerByName(selectedPlayerLoop)
+        updatePlayerLoopStatus()
+    end,
+})
+
+TabAutoKill:CreateButton({
+    name = "Refresh Player List",
+    description = "Reload players from workspace",
+    callback = refreshPlayerList,
+})
+
+TabAutoKill:CreateSlider({
+    name = "Attack Distance",
+    flag = "AttackDistance",
+    range = { 0.1, 10 },
+    increment = 0.1,
+    suffix = " studs",
+    value = 6.7,
+    callback = function(v)
+        playerLoopDistance = v
+        updatePlayerLoopStatus()
+    end,
+})
+
+killStatus = TabAutoKill:CreateText({ name = "Status", text = "Target: None | Status: Off" })
+
+-- Auto load: the chosen name is kept in a separate file, outside the configs
+do
+    local PIN_FILE = "CarnationAutoLoad.txt"
+    local DEFAULT = "Default (last used)"
+
+    local function readPin()
+        local okRead, name = pcall(function()
+            if isfile and isfile(PIN_FILE) then return readfile(PIN_FILE) end
+        end)
+        if okRead and name and name ~= "" then return name end
+    end
+
+    local function options()
+        local list = { DEFAULT }
+        local okList, configs = pcall(function() return window:ListConfigs() end)
+        if okList and type(configs) == "table" then
+            for _, name in ipairs(configs) do table.insert(list, name) end
+        end
+        return list
+    end
+
+    TabMisc:CreateSection({ name = "Auto Load" })
+
+    local pinDropdown = TabMisc:CreateDropdown({
+        name = "Config to load on execute",
+        options = options(),
+        value = readPin() or DEFAULT,
+        forgetState = true,
+        callback = function(selected)
+            local name = singleValue(selected)
+            if not name then return end
+            local okWrite = pcall(writefile, PIN_FILE, name == DEFAULT and "" or name)
+            if not okWrite then warn("[Carnation] Your executor could not save the auto load choice") end
+        end,
+    })
+
+    TabMisc:CreateButton({
+        name = "Refresh Config List",
+        callback = function()
+            pinDropdown:Refresh(options())
+            pinDropdown:Set(readPin() or DEFAULT, true)
+        end,
+    })
+
+    task.spawn(function()
+        task.wait(1) -- after Rayfield's own autoLoad
+        local name = readPin()
+        local okLoad, err = pcall(function() window:Load(name) end)
+        if not okLoad then warn("[Carnation] Failed to load config:", err) end
+    end)
+end
+
+--====== INIT ======--
+print("CC Carnation v1.0.3 (Rayfield Gen2) loaded successfully.")
