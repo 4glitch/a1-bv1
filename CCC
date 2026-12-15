@@ -5,7 +5,7 @@ local ok, Rayfield = pcall(function()
     return loadstring(game:HttpGet("https://sirius.menu/gen2"))()
 end)
 if not ok or not Rayfield then
-    warn("[Carnation] Rayfield Gen2 failed to load:", Rayfield)
+    warn("[Fpoon] Rayfield Gen2 failed to load:", Rayfield)
     return
 end
 
@@ -106,33 +106,6 @@ local customThemes = {
         toggleTrack = C(30, 20, 20), toggleOff = C(85, 75, 72),
         dropdown = C(52, 18, 18), field = C(30, 20, 20), placeholder = C(170, 140, 125),
     }),
-    ["The Ring"] = makeTheme({
-        text = C(250, 236, 240), bg = C(26, 14, 20), shadow = C(12, 6, 9),
-        tabText = C(245, 200, 215), tab = C(58, 24, 38), tabStroke = C(150, 55, 90),
-        element = C(42, 20, 30), elementStroke = C(150, 55, 90),
-        accent = C(225, 60, 120), accentStroke = C(255, 160, 195),
-        sliderBg = C(150, 55, 90), sliderProg = C(225, 60, 120),
-        toggleTrack = C(42, 20, 30), toggleOff = C(100, 80, 88),
-        dropdown = C(66, 30, 46), field = C(42, 20, 30), placeholder = C(190, 150, 165),
-    }),
-    ["The Index"] = makeTheme({
-        text = C(238, 244, 252), bg = C(20, 24, 34), shadow = C(9, 11, 17),
-        tabText = C(205, 220, 245), tab = C(36, 46, 68), tabStroke = C(110, 135, 180),
-        element = C(30, 37, 54), elementStroke = C(110, 135, 180),
-        accent = C(95, 165, 235), accentStroke = C(230, 240, 255),
-        sliderBg = C(110, 135, 180), sliderProg = C(95, 165, 235),
-        toggleTrack = C(30, 37, 54), toggleOff = C(95, 102, 118),
-        dropdown = C(42, 54, 80), field = C(30, 37, 54), placeholder = C(155, 170, 195),
-    }),
-    ["The Thumb"] = makeTheme({
-        text = C(242, 232, 205), bg = C(22, 20, 14), shadow = C(10, 9, 6),
-        tabText = C(230, 205, 140), tab = C(55, 42, 18), tabStroke = C(135, 100, 40),
-        element = C(38, 32, 20), elementStroke = C(135, 100, 40),
-        accent = C(175, 40, 30), accentStroke = C(220, 175, 75),
-        sliderBg = C(135, 100, 40), sliderProg = C(175, 40, 30),
-        toggleTrack = C(38, 32, 20), toggleOff = C(95, 90, 75),
-        dropdown = C(60, 45, 24), field = C(38, 32, 20), placeholder = C(180, 160, 110),
-    }),
     ["Ricardo"] = makeTheme({
         text = C(255, 238, 220), bg = C(22, 14, 24), shadow = C(10, 6, 11),
         tabText = C(250, 195, 145), tab = C(54, 26, 48), tabStroke = C(130, 60, 105),
@@ -141,6 +114,33 @@ local customThemes = {
         sliderBg = C(130, 60, 105), sliderProg = C(240, 120, 30),
         toggleTrack = C(38, 22, 40), toggleOff = C(95, 80, 92),
         dropdown = C(60, 30, 58), field = C(38, 22, 40), placeholder = C(195, 155, 165),
+    }),
+    ["The Ring"] = makeTheme({
+        text = C(250, 235, 205), bg = C(26, 22, 20), shadow = C(10, 8, 7),
+        tabText = C(235, 215, 165), tab = C(84, 66, 56), tabStroke = C(172, 150, 90),
+        element = C(42, 34, 30), elementStroke = C(172, 150, 90),
+        accent = C(240, 0, 0), accentStroke = C(255, 150, 20),
+        sliderBg = C(172, 150, 90), sliderProg = C(66, 128, 238),
+        toggleTrack = C(42, 34, 30), toggleOff = C(135, 135, 135),
+        dropdown = C(66, 52, 44), field = C(42, 34, 30), placeholder = C(190, 170, 135),
+    }),
+    ["The Index"] = makeTheme({
+        text = C(215, 232, 255), bg = C(18, 30, 70), shadow = C(7, 12, 30),
+        tabText = C(175, 208, 255), tab = C(40, 66, 140), tabStroke = C(96, 150, 240),
+        element = C(28, 46, 100), elementStroke = C(96, 150, 240),
+        accent = C(76, 140, 245), accentStroke = C(175, 210, 255),
+        sliderBg = C(96, 150, 240), sliderProg = C(76, 140, 245),
+        toggleTrack = C(28, 46, 100), toggleOff = C(88, 104, 150),
+        dropdown = C(36, 62, 132), field = C(28, 46, 100), placeholder = C(140, 170, 225),
+    }),
+    ["The Thumb"] = makeTheme({
+        text = C(245, 230, 170), bg = C(16, 14, 8), shadow = C(6, 5, 3),
+        tabText = C(240, 215, 130), tab = C(96, 32, 28), tabStroke = C(170, 135, 30),
+        element = C(32, 28, 14), elementStroke = C(170, 135, 30),
+        accent = C(205, 165, 35), accentStroke = C(240, 200, 70),
+        sliderBg = C(170, 135, 30), sliderProg = C(150, 40, 34),
+        toggleTrack = C(32, 28, 14), toggleOff = C(100, 92, 60),
+        dropdown = C(62, 24, 20), field = C(32, 28, 14), placeholder = C(185, 165, 105),
     }),
     ["Sancho"] = makeTheme({
         text = C(255, 232, 225), bg = C(30, 4, 8), shadow = C(14, 0, 2),
@@ -155,10 +155,9 @@ local customThemes = {
 
 --====== WINDOW ======--
 local window = Rayfield:CreateWindow({
-    name = "CC Carnation v1.0.3",
-    subtitle = "Rayfield Gen2",
+    name = "Fpoon 4.0",
     sidebarLayout = true,
-    theme = customThemes.Blood,
+    theme = customThemes.Ricardo,
     configuration = {
         autoSave = true,
         autoLoad = true,
@@ -168,7 +167,7 @@ local window = Rayfield:CreateWindow({
 
 local TabMain     = window:CreateTab({ name = "Main" })
 local TabGUI      = window:CreateTab({ name = "GUI" })
-local TabEvent    = window:CreateTab({ name = "Halloween Event" })
+local TabEvent    = window:CreateTab({ name = "WIP" })
 local TabBosses   = window:CreateTab({ name = "Bosses" })
 local TabAutos    = window:CreateTab({ name = "Auto Exchange" })
 local TabTeleport = window:CreateTab({ name = "Teleports" })
@@ -206,16 +205,9 @@ local selectedDeathAnimValue = "Cash"
 
 local defaultWalkSpeed, defaultJumpPower = 16, 50
 
--- Block / Parry
-local autoBlockEnabled, autoParryEnabled = false, false
-local holdingBlock = false
-local CurrentBLOCKRemote, lastStandName = nil, ""
-local blockConnection = nil
-
 -- Forward declarations (UI handles)
 local livingDropdown, npcDropdown, areaDropdown, playerDropdown
 local farmStatus, killStatus
-local autoQ3Toggle
 
 -- ESP
 local espColor = C(255, 0, 0)
@@ -236,7 +228,7 @@ local CURSE_NPCS = {
     "Spider Curse", "Contorted Curse", "Glutton Curse", "Mosquito Curse",
 }
 local BOSSES_NPCS = { "Jotaro Kujo", "Dio", "Chariot Requiem", "Deku", "Roland", "Toji", "Lei Heng", "Choso", "Ricardo" }
-local OTHERS_NPCS = { "Thug", "Bandit", "Monkey" }
+local OTHERS_NPCS = { "Thug", "Bandit", "Monkey", "John Zen'in" }
 
 local keyMap = {
     Q = Enum.KeyCode.Q, E = Enum.KeyCode.E, R = Enum.KeyCode.R, T = Enum.KeyCode.T, Y = Enum.KeyCode.Y,
@@ -259,7 +251,7 @@ local function fireRemote(path, ...)
     if r then
         r:FireServer(...)
     else
-        warn("[Carnation] Remote not found: " .. table.concat(path, "."))
+        warn("[Fpoon] Remote not found: " .. table.concat(path, "."))
     end
 end
 
@@ -728,6 +720,8 @@ end
 
 local function runItemFarm()
     if autofarmThread then return end
+    local tries = setmetatable({}, { __mode = "k" })
+    local holdTimes = setmetatable({}, { __mode = "k" })
     autofarmThread = task.spawn(function()
         while autofarmEnabled do
             for _, folderName in ipairs({ "Item", "Item2" }) do
@@ -743,32 +737,26 @@ local function runItemFarm()
                         local _, hrp = getChar()
                         if part and hrp then
                             local step = 1 / farmSpeed
-                            local hold = prompt.HoldDuration
+                            holdTimes[prompt] = holdTimes[prompt] or prompt.HoldDuration
+                            local hold = holdTimes[prompt] -- original value, before we set it to 0
                             prompt.RequiresLineOfSight = false
 
-                            -- boxes get up to 3 tries, they do not always open on the first one
-                            local model = prompt:FindFirstAncestorWhichIsA("Model")
-                            local isBox = part.Name:lower():find("box") or (model and model.Name:lower():find("box"))
-                            for attempt = 1, isBox and 3 or 1 do
-                                if not autofarmEnabled or TP.hasTarget or not prompt.Parent or not prompt.Enabled then break end
-                                -- retries are slower so the server can register them
-                                local wait = attempt == 1 and step or math.max(step, 0.4)
-                                hrp.AssemblyLinearVelocity = Vector3.zero
-                                hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 3, 0)) * hrp.CFrame.Rotation
-                                prompt.HoldDuration = 0
-                                task.wait(wait * 0.6)
+                            hrp.AssemblyLinearVelocity = Vector3.zero
+                            hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 3, 0)) * hrp.CFrame.Rotation
+                            prompt.HoldDuration = 0
+                            task.wait(step * 0.6)
 
-                                if attempt < 3 and fireproximityprompt then
-                                    fireproximityprompt(prompt)
-                                else
-                                    -- last try: hold E for the original duration
-                                    prompt.HoldDuration = hold
-                                    prompt:InputHoldBegin()
-                                    task.wait(hold + 0.2)
-                                    prompt:InputHoldEnd()
-                                end
-                                task.wait(wait * 0.4)
+                            tries[prompt] = (tries[prompt] or 0) + 1
+                            if fireproximityprompt and tries[prompt] < 3 then
+                                fireproximityprompt(prompt)
+                            else
+                                -- still there after two visits: hold E for the original duration
+                                prompt.HoldDuration = hold
+                                prompt:InputHoldBegin()
+                                task.wait(hold + 0.1)
+                                prompt:InputHoldEnd()
                             end
+                            task.wait(step * 0.4)
                         end
                     end
                 end
@@ -942,103 +930,114 @@ local function updatePlayerLoopStatus()
 end
 
 --====== BLOCK / PARRY ======--
-local function getStandRemote()
-    local data = LP:FindFirstChild("Data")
-    local standNameValue = data and data:FindFirstChild("StandName")
-    if not standNameValue then return nil end
+-- Holds the F key. One permanent loop, so it keeps working after death and respawn.
+local Guard = { block = false, parry = false, combo = false, limit = 0, status = nil }
 
-    local rawName = standNameValue.Value
-    if rawName == lastStandName and CurrentBLOCKRemote then return CurrentBLOCKRemote end
-    lastStandName = rawName
+do
+    local holding, resting = false, false
+    local lastChar, lastBar, readyAt, notBlockingSince, lastStatus = nil, nil, 0, nil, 0
+    local sawBlocking, maxBar, lastParry, everBlocked = false, 0, 0, false
 
-    local cleanName = rawName:gsub("^The%s+", ""):gsub("%s+$", "")
-    local noSpaces = cleanName:gsub("%s+", "")
-    local parts = cleanName:split(" ")
-    local variations = { noSpaces .. "Remote", parts[1] .. "Remote", parts[#parts] .. "Remote" }
-
-    for _, name in ipairs(variations) do
-        local folder = ReplicatedStorage:FindFirstChild(name)
-        local remote = folder and folder:FindFirstChild("Block")
-        if remote then
-            CurrentBLOCKRemote = remote
-            return remote
-        end
+    local function hold(state)
+        if holding == state then return end
+        holding = state
+        notBlockingSince = nil
+        sawBlocking = false
+        VIM:SendKeyEvent(state, Enum.KeyCode.F, false, game)
     end
-    return nil
-end
 
-local function pressBlock()
-    if holdingBlock then return end
-    holdingBlock = true
-    warpFire({ 22 }, { 254, 2, 0, 6, 1, 70, 5, 1 })
-
-    task.delay(0.05, function()
-        local char = LP.Character
-        if char then
-            local cdValues = char:FindFirstChild("CDValues")
-            local blockingBool = cdValues and cdValues:FindFirstChild("Blocking")
-            if not (blockingBool and blockingBool.Value == true) then
-                local standRemote = getStandRemote()
-                if standRemote then pcall(function() standRemote:FireServer(true) end) end
-            end
-        end
-    end)
-end
-
-local function releaseBlock()
-    if not holdingBlock then return end
-    holdingBlock = false
-    warpFire({ 22 }, { 254, 2, 0, 6, 1, 70, 5, 0 })
-    if CurrentBLOCKRemote then
-        pcall(function() CurrentBLOCKRemote:FireServer(false) end)
+    -- true while the value is inside CDValues (and is not a false BoolValue)
+    local function isActive(cdValues, name)
+        local value = cdValues:FindFirstChild(name)
+        return value ~= nil and not (value:IsA("BoolValue") and not value.Value)
     end
-end
 
-local function startBlockLoop()
-    if blockConnection then blockConnection:Disconnect() end
-    local lastBar = 0
-    local isResting = false
+    RunService.Heartbeat:Connect(function()
+        if not (Guard.farm or Guard.block or Guard.parry or Guard.combo) then
+            hold(false)
+            lastBar = nil
+            return
+        end
 
-    blockConnection = RunService.Heartbeat:Connect(function()
-        if not (autoBlockEnabled or autoParryEnabled) then return end
-
-        local char = LP.Character
-        local hum = char and char:FindFirstChild("Humanoid")
-        if not char or not char.Parent or not hum or hum.Health <= 0 then
-            if holdingBlock then releaseBlock() end
+        local living = getLiving()
+        local char = (living and living:FindFirstChild(LP.Name)) or LP.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if char ~= lastChar or not hum or hum.Health <= 0 then
+            hold(false)
+            lastChar, lastBar, maxBar = char, nil, 0
+            resting = false
+            readyAt = os.clock() + 1
             return
         end
 
         local usedValues = char:FindFirstChild("UsedValues")
         local cdValues = char:FindFirstChild("CDValues")
-        if not usedValues or not cdValues then return end
+        local blockBar = usedValues and usedValues:FindFirstChild("BlockBar")
+        if not (blockBar and cdValues) then return end
 
-        local blockBar = usedValues:FindFirstChild("BlockBar")
-        local parryCD = cdValues:FindFirstChild("Parry_Cooldown") or cdValues:FindFirstChild("Parry")
-        if not blockBar then return end
+        local now = os.clock()
+        local bar = blockBar.Value
+        local hit = lastBar ~= nil and bar < lastBar
+        lastBar = bar
 
-        local currentBar = blockBar.Value
+        -- block until BlockBar drops to the chosen value, then let it recover
+        maxBar = math.max(maxBar, bar)
+        local farm = Guard.farm -- set by the Haunted Sword farm
+        if bar <= (farm and 1 or Guard.limit) then
+            resting = true
+        elseif bar >= 30 then -- wait for the bar to recover to 30
+            resting = false
+        end
 
-        if autoParryEnabled then
-            if currentBar < lastBar and holdingBlock then releaseBlock() end
-            if currentBar >= 30 and not holdingBlock then
-                if not (parryCD and parryCD.Value) then pressBlock() end
+        local parryOn, blockWhileWaiting
+        if farm then
+            parryOn, blockWhileWaiting = farm == "parry", true
+        else
+            parryOn, blockWhileWaiting = Guard.parry or Guard.combo, Guard.combo or Guard.block
+        end
+        local onCooldown = parryOn and cdValues:FindFirstChild("Parry_Cooldown") ~= nil
+        local stunned = isActive(cdValues, "Stun")
+        local blocking = isActive(cdValues, "Blocking")
+
+        -- F is only released for: an empty bar, or a parry (parry mode only).
+        -- Stun never releases it, it only delays the next press.
+        local canPress = now >= readyAt and not stunned
+
+        if farm == "off" or resting then
+            hold(false)
+        elseif onCooldown and not blockWhileWaiting then
+            hold(false)
+        elseif parryOn and not onCooldown and hit and holding and now - lastParry > 1 then
+            -- got hit with the parry ready: release, then press again
+            hold(false)
+            readyAt = now + 0.25
+            lastParry = now
+        elseif canPress then
+            hold(true)
+        end
+
+        -- press again only if the block was really lost (not a short flicker or a stun)
+        if holding then
+            if blocking or stunned then
+                if blocking then sawBlocking, everBlocked = true, true end
+                notBlockingSince = nil
+            else
+                notBlockingSince = notBlockingSince or now
+                if now - notBlockingSince > (everBlocked and 1.5 or 5) then
+                    hold(false)
+                    readyAt = now + 0.15
+                end
             end
         end
 
-        if autoBlockEnabled then
-            if currentBar <= 0 and holdingBlock then
-                isResting = true
-                releaseBlock()
-            end
-            if isResting then
-                if currentBar >= 30 then isResting = false end
-            elseif currentBar > 0 and not holdingBlock then
-                pressBlock()
-            end
+        if Guard.status and now - lastStatus > 0.2 then
+            lastStatus = now
+            Guard.status:Set("Mode: " .. (parryOn and "parry" or "block") .. " | BlockBar: " .. tostring(bar)
+                .. " | Parry CD: " .. (onCooldown and "yes" or "no")
+                .. " | Holding F: " .. (holding and "yes" or "no")
+                .. " | Blocking: " .. (blocking and "yes" or "no")
+                .. " | Stun: " .. (stunned and "yes" or "no"))
         end
-
-        lastBar = currentBar
     end)
 end
 
@@ -1166,7 +1165,7 @@ local function m1FireSpecific()
     if #M1.targets == 0 then
         if not M1.warned then
             M1.warned = true
-            warn("[Carnation] Auto M1: no kit remote matched your character. Pick one manually in 'M1 Character Remote'.")
+            warn("[Fpoon] Auto M1: no kit remote matched your character. Pick one manually in 'M1 Character Remote'.")
         end
         return
     end
@@ -1219,7 +1218,28 @@ local function presetDistance() return presetTPDistance end
 
 local BF = { on = false, target = nil, distance = 7 } -- boss farm
 
+local HC = { on = false, target = nil, distance = 7 } -- Hair Coupons farm
+local HS = { on = false, target = nil, position = "Up", distance = 7 } -- Haunted Sword farm
+
 local TPModes = {
+    {
+        key = "HairFarm",
+        getTarget = function()
+            local t = HC.target
+            return (t and aliveModel(t)) and t or nil, true
+        end,
+        position = function() return "Up" end,
+        distance = function() return HC.distance end,
+    },
+    {
+        key = "SwordFarm",
+        getTarget = function()
+            local t = HS.target
+            return (t and aliveModel(t)) and t or nil, true
+        end,
+        position = function() return HS.position end,
+        distance = function() return HS.distance end,
+    },
     {
         key = "BossFarm",
         getTarget = function()
@@ -1277,6 +1297,8 @@ RunService.Heartbeat:Connect(function()
     end
 
     TP.hasTarget = chosen ~= nil
+    TP.mode = chosen and chosen.key or nil
+    TP.preset = chosen ~= nil and target ~= nil and presetSelected[chosen.key] ~= nil
     local char, hrp, hum = getChar()
 
     -- release what the current mode does not need
@@ -1337,7 +1359,7 @@ TabMain:CreateDropdown({
 TabMain:CreateSlider({
     name = "Autofarm Speed",
     flag = "AutofarmSpeed",
-    range = { 0.5, 40 },
+    range = { 0.5, 20 },
     increment = 0.5,
     suffix = " items/s",
     value = farmSpeed,
@@ -1462,8 +1484,27 @@ TabBosses:CreateToggle({
     name = "Teleport (Loop)",
     description = "Keeps you next to the selected NPC",
     flag = "LivingTP",
-    callback = function(on) TPActive.Living = on end,
+    callback = function(on)
+        TPActive.Living = on
+        if on then scanLiving() end
+    end,
 })
+
+local livingStatus = TabBosses:CreateText({ name = "Living TP Status", text = "Off" })
+setLoop("LivingStatus", true, function()
+    if not TPActive.Living then livingStatus:Set("Off") return end
+    if not selectedLivingNPC then livingStatus:Set("No NPC selected") return end
+    local target = getLivingNPC(selectedLivingNPC)
+    if not target then
+        livingStatus:Set("Not found in Living, refresh the list")
+    elseif not aliveModel(target) then
+        livingStatus:Set("Target is dead or has no HumanoidRootPart")
+    elseif TP.mode ~= "Living" then
+        livingStatus:Set("Blocked by a higher priority mode: " .. tostring(TP.mode))
+    else
+        livingStatus:Set("Following " .. selectedLivingNPC)
+    end
+end, 0.5)
 
 TabBosses:CreateButton({
     name = "Teleport Once",
@@ -1561,46 +1602,31 @@ TabAutos:CreateDropdown({
     callback = function(selected) ignoredItems = selected or {} end,
 })
 
-TabAutos:CreateSection({ name = "Convert" })
-
-TabAutos:CreateButton({
-    name = "1 Breakthrough to 1500 Tokens",
-    callback = function() fireRemote({ "GlobalUsedRemotes", "TokenExchange" }, "B4T") end,
-})
-TabAutos:CreateButton({
-    name = "500 Tokens to 50k Cash",
-    callback = function() fireRemote({ "GlobalUsedRemotes", "TokenExchange" }, "T4C") end,
-})
-TabAutos:CreateButton({
-    name = "150k Cash to 200 Tokens",
-    callback = function() fireRemote({ "GlobalUsedRemotes", "TokenExchange" }, "C4T") end,
-})
-
 TabAutos:CreateSection({ name = "Arcade Pull" })
 
 TabAutos:CreateButton({
     name = "Arcade 1 Pull",
-    callback = function() fireRemote({ "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 1) end,
+    callback = function() fireRemote({ "Shared", "Network", "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 1) end,
 })
 TabAutos:CreateToggle({
     name = "Auto Arcade 1 Pull",
     flag = "AutoArcade1Pull",
     callback = function(state)
         setLoop("Arcade1", state, function()
-            fireRemote({ "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 1)
+            fireRemote({ "Shared", "Network", "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 1)
         end, 1)
     end,
 })
 TabAutos:CreateButton({
     name = "Arcade 10 Pull",
-    callback = function() fireRemote({ "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 10) end,
+    callback = function() fireRemote({ "Shared", "Network", "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 10) end,
 })
 TabAutos:CreateToggle({
     name = "Auto Arcade 10 Pull",
     flag = "AutoArcade10Pull",
     callback = function(state)
         setLoop("Arcade10", state, function()
-            fireRemote({ "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 10)
+            fireRemote({ "Shared", "Network", "GlobalUsedRemotes", "ArcadePurchase" }, false, false, 10)
         end, 2)
     end,
 })
@@ -1802,6 +1828,25 @@ local function applyCombat()
     end, function() return delayBetweenCycles end)
 end
 
+-- TP Presets attack automatically, using the settings of this tab
+setLoop("PresetM1", true, function()
+    if not (TP.preset and combatHas("Auto M1")) then return end
+    if M1.mode ~= "Specific only" then pressM1Remote() end
+    if M1.mode ~= "Generic only" then m1FireSpecific() end
+end, function() return M1.delay end)
+
+setLoop("PresetMoves", true, function()
+    if not (TP.preset and combatHas("AutoMoves")) then return end
+    for _, keyName in ipairs(selectedKeys) do
+        local key = keyMap[keyName]
+        if key and TP.preset then
+            VIM:SendKeyEvent(true, key, false, game)
+            task.wait(delayBetweenKeys)
+            VIM:SendKeyEvent(false, key, false, game)
+        end
+    end
+end, function() return delayBetweenCycles end)
+
 TabKeys:CreateToggle({
     name = "Auto Combat",
     description = "Master switch for everything selected below",
@@ -1939,37 +1984,40 @@ TabKeys:CreateToggle({
 
 TabKeys:CreateToggle({
     name = "Auto Block",
+    description = "Keeps F held",
     flag = "AutoBlock",
-    callback = function(state)
-        autoBlockEnabled = state
-        if state then
-            autoParryEnabled = false
-            startBlockLoop()
-        else
-            releaseBlock()
-        end
-    end,
+    callback = function(state) Guard.block = state end,
 })
 
 TabKeys:CreateToggle({
     name = "Auto Parry",
+    description = "Holds F, releases when hit, waits for the parry cooldown",
     flag = "AutoParry",
-    callback = function(state)
-        autoParryEnabled = state
-        if state then
-            autoBlockEnabled = false
-            startBlockLoop()
-        else
-            releaseBlock()
-        end
-    end,
+    callback = function(state) Guard.parry = state end,
 })
 
+TabKeys:CreateToggle({
+    name = "Auto Parry + Block",
+    description = "Auto Parry that keeps blocking while the parry is on cooldown",
+    flag = "AutoParryBlock",
+    callback = function(state) Guard.combo = state end,
+})
+
+TabKeys:CreateSlider({
+    name = "Stop Blocking at BlockBar",
+    description = "Keeps blocking until BlockBar drops to this value",
+    flag = "BlockBarLimitValue",
+    range = { 0, 30 },
+    increment = 1,
+    value = 0,
+    callback = function(v) Guard.limit = v end,
+})
+
+Guard.status = TabKeys:CreateText({ name = "Block Status", text = "-" })
+
 LP.CharacterAdded:Connect(function()
-    holdingBlock = false
-    updateWarp()
     task.wait(1)
-    if autoBlockEnabled or autoParryEnabled then startBlockLoop() end
+    updateWarp()
 end)
 
 TabKeys:CreateToggle({
@@ -2069,13 +2117,12 @@ TabLP:CreateButton({
 })
 
 do
-    local antiAFKConnection
     TabLP:CreateButton({
         name = "Anti-AFK",
         callback = function()
-            if antiAFKConnection then return end
+            if _G.FpoonAntiAFK then return end
             local VirtualUser = game:GetService("VirtualUser")
-            antiAFKConnection = LP.Idled:Connect(function()
+            _G.FpoonAntiAFK = LP.Idled:Connect(function()
                 VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
                 task.wait(1)
                 VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
@@ -2092,7 +2139,7 @@ TabLP:CreateButton({
                 "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
             )).data
         end)
-        if not okReq then return warn("[Carnation] Server hop failed:", servers) end
+        if not okReq then return warn("[Fpoon] Server hop failed:", servers) end
         for _, v in ipairs(servers) do
             if v.playing < v.maxPlayers and v.id ~= game.JobId then
                 TeleportService:TeleportToPlaceInstance(game.PlaceId, v.id)
@@ -2111,9 +2158,9 @@ do
     local themeNames = { "Blood", "Halloween", "Christmas", "The Middle", "Dihui Star", "Ryoshu", "The Ring", "The Index", "The Thumb", "Ricardo", "Sancho", "Default", "Cobalt", "Ember", "Amethyst", "Frost", "Rose" }
     TabMisc:CreateDropdown({
         name = "UI Theme",
-        flag = "UITheme",
+        flag = "UIThemeV2",
         options = themeNames,
-        value = "Blood",
+        value = "Ricardo",
         callback = function(selected)
             local name = singleValue(selected)
             if not name then return end
@@ -2141,7 +2188,7 @@ TabMisc:CreateSection({ name = "External Scripts" })
 
 local function loadExternal(url)
     local okLoad, err = pcall(function() loadstring(game:HttpGet(url))() end)
-    if not okLoad then warn("[Carnation] External script failed:", err) end
+    if not okLoad then warn("[Fpoon] External script failed:", err) end
 end
 
 TabMisc:CreateButton({
@@ -2160,6 +2207,21 @@ TabMisc:CreateButton({
     name = "DEX++ Explorer",
     callback = function() loadExternal("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/DexPlusBackup.luau") end,
 })
+
+TabMisc:CreateSection({ name = "Performance" })
+
+do
+    local renderOn = true
+    TabMisc:CreateButton({
+        name = "Toggle 3D Rendering",
+        description = "Turns 3D rendering off to save GPU. Press again to turn it back on",
+        callback = function()
+            renderOn = not renderOn
+            local okRender, err = pcall(function() RunService:Set3dRenderingEnabled(renderOn) end)
+            if not okRender then warn("[Fpoon] Could not change 3D rendering:", err) end
+        end,
+    })
+end
 
 TabMisc:CreateSection({ name = "Lighting" })
 
@@ -2197,28 +2259,13 @@ TabMisc:CreateButton({
 --======================================================================--
 --                            HALLOWEEN EVENT TAB
 --======================================================================--
-TabEvent:CreateSection({ name = "BloodStone Event" })
+TabEvent:CreateSection({ name = "Halloween Shop" })
 
 TabEvent:CreateButton({
-    name = "Open BloodStone Shop",
+    name = "Halloween Shop",
     callback = function()
-        local shop = LP.PlayerGui:FindFirstChild("OrnamentShop")
+        local shop = LP.PlayerGui:FindFirstChild("HalloweenShop")
         if shop then shop.Enabled = not shop.Enabled end
-    end,
-})
-
-TabEvent:CreateButton({
-    name = "Exchange BloodStone",
-    callback = function() fireRemote({ "ABCRemotes", "Exchange" }, true) end,
-})
-
-TabEvent:CreateToggle({
-    name = "Auto Exchange BloodStone",
-    flag = "AutoExchangeBloodStone",
-    callback = function(state)
-        setLoop("AutoExchange", state, function()
-            fireRemote({ "ABCRemotes", "Exchange" }, true)
-        end, 1)
     end,
 })
 
@@ -2302,7 +2349,7 @@ end
 
 TabEvent:CreateSection({ name = "Bosses" })
 
-do
+local function buildBossFarm()
     local NAMES_URL = "https://raw.githubusercontent.com/4glitch/a1-bv1/refs/heads/main/yes"
     local standNames = nil
     local sawDeku, sawRoland, pendingTurnIn, pickedGrace, movesOn = false, false, false, false, false
@@ -2315,7 +2362,7 @@ do
         if message ~= lastLog then
             lastLog = message
             print("[Bosses] " .. message)
-            statusText:Set(message)
+            if statusText then statusText:Set(message) end
         end
     end
 
@@ -2385,6 +2432,8 @@ do
         log("Could not find " .. label .. " in the slots")
         return false
     end
+
+    BF.equip = equip -- shared with the Haunted Sword farm
 
     local function hasGrace()
         for _, container in ipairs({ LP:FindFirstChild("Backpack"), LP.Character }) do
@@ -2682,95 +2731,707 @@ do
         name = "Debug: Equip Black Silence",
         callback = function() equip(isNursefather, "Black Silence Nursefather") end,
     })
+
+    -- helpers shared with the Hair Coupons farm
+    BF.api = {
+        clean = clean, currentStand = currentStand, isNurse = isNursefather, equip = equip,
+        findBoss = findBoss, pickup = pickup, firePrompt = firePrompt, setMoves = setMoves,
+        standOnPlatform = standOnPlatform, removePlatform = removePlatform,
+    }
 end
+buildBossFarm()
 
-TabEvent:CreateSection({ name = "Q3Boss" })
+TabEvent:CreateSection({ name = "Haunted Sword" })
 
-TabEvent:CreateToggle({
-    name = "TP Q3Boss",
-    description = "Teleport priority: right after Bosses",
-    flag = "TPQ3Boss",
-    callback = function(state) TPActive.Q3Boss = state end,
-})
+local function buildSwordFarm()
+    local QUEST, DUMMY = "1", "Attacking Dummy"
+    local toggle, statusText, progressText
+    local attacking, lastLog, nextSwap = false, "", 0
 
-local function findMeat()
-    local backpack = LP:FindFirstChild("Backpack")
-    return backpack and backpack:FindFirstChild("Ultra Premium BBQ Meat")
-end
+    local function log(message)
+        if message ~= lastLog then
+            lastLog = message
+            print("[Haunted Sword] " .. message)
+            if statusText then statusText:Set(message) end
+        end
+    end
 
-local function getBossSpawn()
-    local map = workspace:FindFirstChild("Map")
-    local city = map and map:FindFirstChild("RuinedCity")
-    return city and city:FindFirstChild("Spawn")
-end
+    local function getQuest()
+        local data = LP:FindFirstChild("Data")
+        local folder = LP:FindFirstChild("QuestFolder") or (data and data:FindFirstChild("QuestFolder"))
+        return folder and folder:FindFirstChild(QUEST)
+    end
 
-TabEvent:CreateToggle({
-    name = "AutoSpawn Q3Boss",
-    flag = "AutoSpawnQ3Boss",
-    callback = function(state)
-        setLoop("AutoSpawnQ3", state, function()
-            local _, hrp, humanoid = getChar()
-            if not hrp then return end
+    local GOALS = { 3500, 3500, 1500, 20 }
+    local best, seen = {}, {}
 
-            local living = getLiving()
-            if living and living:FindFirstChild("Q3Boss") then
-                if humanoid then humanoid:UnequipTools() end
+    -- a finished stage stays finished, even if the game resets or removes its value
+    local function progress(quest, stage)
+        local value = quest:FindFirstChild(tostring(stage))
+        if value and not value:IsA("ValueBase") then value = value:FindFirstChildWhichIsA("ValueBase") end
+        if value then
+            seen[stage] = true
+            local number = tonumber(value.Value) or tonumber(tostring(value.Value):match("%d+")) or 0
+            best[stage] = math.max(best[stage] or 0, number)
+        elseif seen[stage] then
+            best[stage] = GOALS[stage]
+        end
+        return best[stage] or 0
+    end
+
+    local function getCash()
+        local data = LP:FindFirstChild("Data")
+        local cash = data and data:FindFirstChild("Cash")
+        return cash and tonumber(cash.Value) or 0
+    end
+
+    -- keeps the current dummy while it is alive, otherwise waits for the respawn
+    local function getDummy()
+        if HS.target and HS.target.Name == DUMMY and aliveModel(HS.target) then return HS.target end
+        local living = getLiving()
+        for _, model in ipairs(living and living:GetChildren() or {}) do
+            if model.Name == DUMMY and aliveModel(model) then return model end
+        end
+    end
+
+    -- uses the settings from the Auto Moves tab
+    local function setAttacking(state)
+        if attacking == state then return end
+        attacking = state
+        if state then
+            M1.warned = false
+            m1Resolve(true)
+        end
+        setLoop("SwordM1", state, function()
+            if not combatHas("Auto M1") then return end
+            if M1.mode ~= "Specific only" then pressM1Remote() end
+            if M1.mode ~= "Generic only" then m1FireSpecific() end
+        end, function() return M1.delay end)
+        setLoop("SwordMoves", state, function()
+            for _, keyName in ipairs(selectedKeys) do
+                local key = keyMap[keyName]
+                if key and attacking then
+                    VIM:SendKeyEvent(true, key, false, game)
+                    task.wait(delayBetweenKeys)
+                    VIM:SendKeyEvent(false, key, false, game)
+                end
+            end
+        end, function() return delayBetweenCycles end)
+    end
+
+    local function stop(message)
+        HS.on, HS.target = false, nil
+        TPActive.SwordFarm = false
+        setAttacking(false)
+        Guard.farm = nil
+        stopLoop("SwordFarm")
+        lastLog = ""
+        log(message)
+    end
+
+    local function step()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then
+            setAttacking(false)
+            return
+        end
+
+        local quest = getQuest()
+        if not quest then
+            setAttacking(false)
+            table.clear(best)
+            table.clear(seen)
+            Guard.farm, HS.target = nil, nil
+            if getCash() < 1000 then
+                toggle:Set(false, true)
+                stop("Stopped: you need at least 1000 Cash")
                 return
             end
+            log("Accepting quest 1")
+            fireRemote({ "Shared", "Network", "QuestRemotes", "AcceptQuest" }, 1)
+            local started = os.clock()
+            while HS.on and not getQuest() and os.clock() - started < 4 do task.wait(0.2) end
+            return
+        end
 
-            local meat = findMeat()
-            if not meat then return end
-            if humanoid then humanoid:EquipTool(meat) end
+        local damage, taken = progress(quest, 1), progress(quest, 2)
+        local blocked, parries = progress(quest, 3), progress(quest, 4)
+        progressText:Set("Damage " .. damage .. "/3500 | Blocked " .. blocked .. "/1500 | Parry "
+            .. parries .. "/20 | Taken " .. taken .. "/3500")
 
-            local spawn = getBossSpawn()
-            if spawn then
-                hrp.CFrame = spawn.CFrame
-                for _, prompt in ipairs(spawn:GetDescendants()) do
-                    if prompt:IsA("ProximityPrompt") then activatePrompt(prompt) end
-                end
-            end
-        end, 0.1)
-    end,
-})
+        HS.target = getDummy()
 
-autoQ3Toggle = TabEvent:CreateToggle({
-    name = "Auto Q3Boss (Spawn + Farm)",
-    flag = "AutoQ3Boss",
-    callback = function(state)
-        setLoop("AutoQ3", state, function()
-            local _, hrp, humanoid = getChar()
-            local living = getLiving()
-            if not hrp or not living then return end
+        if damage < 3500 then
+            -- 1) deal damage from above with the Stop Sign
+            HS.position, HS.distance = "Up", 7
+            Guard.farm = "off"
+            local data = LP:FindFirstChild("Data")
+            local stand = data and data:FindFirstChild("StandName")
+            local function isStopSign(name) return (name:lower():gsub("[^%w]", "")) == "stopsign" end
 
-            local boss = living:FindFirstChild("Q3Boss")
-            if not boss then
-                local meat = findMeat()
-                if not meat then
-                    stopLoop("AutoQ3")
-                    if autoQ3Toggle then autoQ3Toggle:Set(false, true) end
-                    return
-                end
-                if humanoid then humanoid:EquipTool(meat) end
-
-                local spawn = getBossSpawn()
-                if spawn then
-                    hrp.CFrame = spawn.CFrame
-                    for _, prompt in ipairs(spawn:GetDescendants()) do
-                        if prompt:IsA("ProximityPrompt") then activatePrompt(prompt) end
+            if not (stand and isStopSign(tostring(stand.Value))) then
+                setAttacking(false)
+                if os.clock() >= nextSwap then
+                    log("Switching to Stop Sign")
+                    if not BF.equip(isStopSign, "Stop Sign") then
+                        nextSwap = os.clock() + 5
+                        log("Could not switch to Stop Sign, check your slots")
                     end
                 end
                 return
             end
+            setAttacking(HS.target ~= nil)
+            log(HS.target and "Step 1: dealing damage" or "Waiting for the dummy")
+        else
+            setAttacking(false)
+            HS.position, HS.distance = "Front", 2
+            if blocked < 1500 or parries < 20 then
+                -- 2) block and parry together, then only block
+                Guard.farm = parries < 20 and "parry" or "block"
+                log(parries < 20 and "Step 2: blocking + parry" or "Step 2: blocking")
+            elseif taken < 3500 then
+                -- 3) take damage
+                Guard.farm = "off"
+                -- Bosses > Hollows > Curses > Others (selected in TP Presets) > dummy
+                HS.target = firstSelected("Bosses") or firstSelected("Hollows")
+                    or firstSelected("Curses") or firstSelected("Others") or HS.target
+                log("Step 3: taking damage from " .. (HS.target and HS.target.Name or "(waiting)"))
+            else
+                Guard.farm = "off"
+                log("All steps done, waiting for the reward")
+            end
+        end
+    end
 
-            local bossHRP = boss:FindFirstChild("HumanoidRootPart")
-            local bossHum = boss:FindFirstChild("Humanoid")
-            if not bossHRP or not bossHum then return end
+    toggle = TabEvent:CreateToggle({
+        name = "Farm Haunted Sword",
+        flag = "FarmHauntedSword",
+        callback = function(state)
+            if not state then
+                if statusText then stop("Stopped") end
+                return
+            end
+            HS.on, lastLog, nextSwap = true, "", 0
+            table.clear(best)
+            table.clear(seen)
+            TPActive.SwordFarm = true
+            setLoop("SwordFarm", true, function()
+                local okStep, err = pcall(step)
+                if not okStep then log("Error: " .. tostring(err)) end
+            end, 0.2)
+        end,
+    })
 
-            hrp.CFrame = bossHRP.CFrame - bossHRP.CFrame.LookVector * 7.5
-            if bossHum.Health > 0 then bossHum.Health = 0 end
-        end, 0.1)
-    end,
-})
+    statusText = TabEvent:CreateText({ name = "Haunted Sword Status", text = "Stopped" })
+    progressText = TabEvent:CreateText({ name = "Quest Progress", text = "-" })
+end
+buildSwordFarm()
+
+TabEvent:CreateSection({ name = "Hair Coupons" })
+
+local function buildHairFarm()
+    local API = BF.api
+    local clean = API.clean
+    local GuiService = game:GetService("GuiService")
+    local toggle, statusText, infoText, altDropdown
+    local altName
+    local lastLog, nextEquip = "", 0
+    local claimedA, ricardoSeen, dropUntil = false, false, 0
+    local couponPending, ricardoWaitUntil = false, 0
+    local WANTED = { bigbrothersglasses = true, bookofthevengeance = true }
+    local BLADE = { tiantuistarsblade = true }
+
+    local function log(message)
+        if message ~= lastLog then
+            lastLog = message
+            print("[Hair Coupons] " .. message)
+            if statusText then statusText:Set(message) end
+        end
+    end
+
+    -- quests ----------------------------------------------------------------
+    local function getQuest(id)
+        local data = LP:FindFirstChild("Data")
+        for _, spot in ipairs({ "player", "QuestFolder", "Quests" }) do
+            local folder = spot == "player" and LP:FindFirstChild("QuestFolder") or (data and data:FindFirstChild(spot))
+            local quest = folder and folder:FindFirstChild(tostring(id))
+            if quest then return quest end
+        end
+    end
+
+    local function stageValue(quest, stage)
+        local value = quest and quest:FindFirstChild(tostring(stage))
+        if value and not value:IsA("ValueBase") then value = value:FindFirstChildWhichIsA("ValueBase") end
+        return value and tonumber(value.Value) or 0
+    end
+
+    local function acceptQuest(id)
+        log("Accepting quest " .. id)
+        fireRemote({ "Shared", "Network", "QuestRemotes", "AcceptQuest" }, id)
+        local started = os.clock()
+        while HC.on and not getQuest(id) and os.clock() - started < 4 do task.wait(0.2) end
+    end
+
+    local function claimQuest(id)
+        log("Claiming quest " .. id)
+        fireRemote({ "Shared", "Network", "QuestRemotes", "ClaimQuest" }, id)
+        local started = os.clock()
+        while HC.on and getQuest(id) and os.clock() - started < 4 do task.wait(0.2) end
+    end
+
+    -- items -----------------------------------------------------------------
+    local function findTool(matches)
+        local backpack = LP:FindFirstChild("Backpack")
+        local places = {}
+        if backpack then table.insert(places, backpack) end
+        if LP.Character then table.insert(places, LP.Character) end
+        for _, place in ipairs(places) do
+            for _, tool in ipairs(place:GetChildren()) do
+                if tool:IsA("Tool") and matches(clean(tool.Name)) then return tool end
+            end
+        end
+    end
+
+    -- dropped items keep their real name in a value (ItemDrop.ItemName)
+    local function dropName(item)
+        local value = item:FindFirstChild("ItemName", true)
+        if value and value:IsA("ValueBase") then return clean(value.Value) end
+        return clean(item.Name)
+    end
+
+    local function findDrop(names, folderNames)
+        for _, folderName in ipairs(folderNames) do
+            local folder = workspace:FindFirstChild(folderName)
+            for _, item in ipairs(folder and folder:GetChildren() or {}) do
+                if names[clean(item.Name)] or names[dropName(item)] then return item end
+            end
+        end
+    end
+
+    -- first empty bank slot (1-9), every item in ItemStorage has a "Num" with its slot
+    local function freeSlot()
+        local data = LP:FindFirstChild("Data")
+        local storage = data and data:FindFirstChild("ItemStorage")
+        if not storage then return nil end
+        local used = {}
+        for _, item in ipairs(storage:GetChildren()) do
+            local num = item:FindFirstChild("Num")
+            if num then used[tonumber(num.Value) or -1] = true end
+        end
+        for i = 1, 9 do
+            if not used[i] then return i end
+        end
+    end
+
+    local function storeItem(tool)
+        local slot = freeSlot()
+        if not slot then
+            log("Bank is full (or ItemStorage was not found)")
+            return
+        end
+        local _, _, humanoid = getChar()
+        if humanoid then humanoid:EquipTool(tool) end
+        task.wait(0.3)
+        log("Storing " .. tool.Name .. " in slot " .. slot)
+        fireRemote({ "Shared", "Network", "ItemStorageRemote", "UseItemStorage" }, slot)
+        local started = os.clock()
+        while HC.on and tool.Parent and os.clock() - started < 3 do task.wait(0.2) end
+    end
+
+    -- stand / fighting --------------------------------------------------------
+    local function ensureNurse()
+        if API.isNurse(API.currentStand()) then return true end
+        if os.clock() < nextEquip then return false end
+        log("Switching to Index Nursefather")
+        if API.equip(API.isNurse, "Index Nursefather") then return true end
+        nextEquip = os.clock() + 5
+        log("Could not switch to Index Nursefather, check your slots")
+        return false
+    end
+
+    local function idle()
+        HC.target = nil
+        API.setMoves(false)
+    end
+
+    -- 7 studs above the target, attacking with the Auto Moves tab settings
+    local function fight(target)
+        if not ensureNurse() then API.setMoves(false) return end
+        API.removePlatform()
+        HC.target, HC.distance = target, 7
+        API.setMoves(true)
+    end
+
+    -- Toji ------------------------------------------------------------------
+    local function getBriefcase()
+        local node = workspace:FindFirstChild("Map")
+        for _, name in ipairs({ "NewSakura", "TojiArena", "BriefCase", "Main" }) do
+            node = node and node:FindFirstChild(name)
+        end
+        return node
+    end
+
+    local EVENTS = { "MouseButton1Down", "MouseButton1Click", "MouseButton1Up", "Activated" }
+    local METHODS = 4
+    local tokenAttempt = 0
+
+    local function findTokens()
+        local gui = LP.PlayerGui:FindFirstChild("TojiConfirmation")
+        if not gui or gui.Enabled == false then return nil end
+        local outer = gui:FindFirstChild("Outer")
+        local button = (outer and outer:FindFirstChild("Tokens")) or gui:FindFirstChild("Tokens", true)
+        return button, gui
+    end
+
+    -- the Tokens object, everything inside it and its parents up to the gui
+    local function clickTargets(button, gui)
+        local targets = { button }
+        for _, descendant in ipairs(button:GetDescendants()) do
+            if descendant:IsA("GuiObject") then table.insert(targets, descendant) end
+        end
+        local parent = button.Parent
+        while parent and parent ~= gui do
+            if parent:IsA("GuiObject") then table.insert(targets, parent) end
+            parent = parent.Parent
+        end
+        return targets
+    end
+
+    -- Cobalt shows no remote, so the click is handled on the client. Each call tries the next method:
+    -- 1) firesignal  2) getconnections (also with a fake mouse input)  3) real mouse click  4) gamepad selection + Enter
+    local function clickButton(button, gui)
+        tokenAttempt = tokenAttempt % METHODS + 1
+        log("Clicking Tokens (method " .. tokenAttempt .. "/" .. METHODS .. ")")
+        local targets = clickTargets(button, gui)
+        local center = button.AbsolutePosition + button.AbsoluteSize / 2
+        local inset = (gui:IsA("ScreenGui") and gui.IgnoreGuiInset) and 0 or GuiService:GetGuiInset().Y
+
+        if tokenAttempt == 1 then
+            if not firesignal then return end
+            for _, target in ipairs(targets) do
+                for _, event in ipairs(EVENTS) do
+                    pcall(function() firesignal(target[event]) end)
+                end
+            end
+        elseif tokenAttempt == 2 then
+            if not getconnections then return end
+            local function fakeInput(state)
+                return {
+                    UserInputType = Enum.UserInputType.MouseButton1, UserInputState = state,
+                    KeyCode = Enum.KeyCode.Unknown, Position = Vector3.new(center.X, center.Y + inset, 0),
+                    Delta = Vector3.zero,
+                }
+            end
+            for _, target in ipairs(targets) do
+                for _, event in ipairs(EVENTS) do
+                    pcall(function()
+                        for _, connection in ipairs(getconnections(target[event])) do connection:Fire() end
+                    end)
+                end
+                pcall(function()
+                    for _, connection in ipairs(getconnections(target.InputBegan)) do
+                        connection:Fire(fakeInput(Enum.UserInputState.Begin), false)
+                    end
+                end)
+                pcall(function()
+                    for _, connection in ipairs(getconnections(target.InputEnded)) do
+                        connection:Fire(fakeInput(Enum.UserInputState.End), false)
+                    end
+                end)
+            end
+        elseif tokenAttempt == 3 then
+            pcall(function()
+                local top = LP.PlayerGui:GetGuiObjectsAtPosition(center.X, center.Y + inset)[1]
+                print("[Hair Coupons] Top GUI object at the click: " .. (top and top:GetFullName() or "none"))
+            end)
+            pcall(function()
+                local x, y = center.X, center.Y + inset
+                VIM:SendMouseMoveEvent(x, y, game)
+                task.wait(0.25)
+                VIM:SendMouseMoveEvent(x + 1, y + 1, game)
+                task.wait(0.1)
+                VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
+                task.wait(0.1)
+                VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
+            end)
+        else
+            pcall(function()
+                local target = button
+                for _, candidate in ipairs(targets) do
+                    if candidate:IsA("GuiButton") then target = candidate break end
+                end
+                target.Selectable = true
+                GuiService.SelectedObject = target
+                task.wait(0.2)
+                VIM:SendKeyEvent(true, Enum.KeyCode.Return, false, game)
+                task.wait(0.05)
+                VIM:SendKeyEvent(false, Enum.KeyCode.Return, false, game)
+                task.wait(0.1)
+                GuiService.SelectedObject = nil
+            end)
+        end
+    end
+
+    -- called only while Toji himself is not alive
+    local function spawnToji()
+        local briefcase = getBriefcase()
+        if not briefcase then log("Toji arena not loaded, go to NewSakura") idle() return end
+
+        -- The Capo: kill-aura method from 30 studs above the briefcase
+        local capo = API.findBoss("The Capo")
+        if capo then
+            log("Killing The Capo")
+            HC.target = nil
+            API.setMoves(false)
+            API.standOnPlatform(briefcase)
+            task.wait(0.4)
+            local hum = capo:FindFirstChildOfClass("Humanoid")
+            if HC.on and hum then hum.Health = 0 end
+            return
+        end
+        API.removePlatform()
+
+        local blade = findDrop(BLADE, { "Item2" })
+        if blade then
+            idle()
+            API.pickup(blade)
+            return
+        end
+
+        idle()
+        local button, gui = findTokens()
+        if button then
+            clickButton(button, gui)
+            task.wait(1.5)
+            return
+        end
+        tokenAttempt = 0
+
+        -- open the confirmation by interacting with the briefcase
+        local prompt = briefcase:FindFirstChildWhichIsA("ProximityPrompt", true)
+        local _, hrp = getChar()
+        if not (prompt and hrp) then log("Briefcase prompt not found") return end
+        log("Opening the Toji confirmation")
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.CFrame = CFrame.new(briefcase.Position + Vector3.new(0, 3, 0))
+        task.wait(0.3)
+        API.firePrompt(prompt)
+        task.wait(1)
+    end
+
+    -- quest 152: Jotaro Kujo (stage 3), Choso (stage 1), Toji (stage 2) -----------
+    local function questA(quest)
+        local jotaro, choso, toji = stageValue(quest, 3), stageValue(quest, 1), stageValue(quest, 2)
+        infoText:Set("Quest 152 | Jotaro " .. jotaro .. "/1 | Choso " .. choso .. "/1 | Toji " .. toji .. "/1")
+
+        if jotaro >= 1 and choso >= 1 and toji >= 1 then
+            idle()
+            claimedA = true
+            claimQuest(152)
+            return
+        end
+
+        for _, entry in ipairs({ { "Jotaro Kujo", 3 }, { "Choso", 1 } }) do
+            if stageValue(quest, entry[2]) < 1 then
+                local boss = API.findBoss(entry[1])
+                if boss then
+                    log("Killing " .. entry[1])
+                    fight(boss)
+                    return
+                end
+            end
+        end
+
+        if toji < 1 then
+            local boss = API.findBoss("Toji")
+            if boss then
+                log("Killing Toji")
+                fight(boss)
+            else
+                spawnToji()
+            end
+            return
+        end
+
+        idle()
+        log("Waiting for Jotaro Kujo / Choso to spawn")
+    end
+
+    -- quest 153: kill the alt 5 times -------------------------------------------
+    local function questB(quest)
+        claimedA = false
+        local kills = stageValue(quest, 1)
+        infoText:Set("Quest 153 | Alt kills " .. kills .. "/5")
+
+        if kills >= 5 then
+            idle()
+            claimQuest(153)
+            local started = os.clock()
+            while HC.on and not findTool(function(k) return k == "haircoupon" end) and os.clock() - started < 4 do
+                task.wait(0.2)
+            end
+            return
+        end
+
+        local plr = altName and findPlayerByName(altName)
+        if not plr then
+            idle()
+            log("Select an alt player")
+            return
+        end
+        local char = getPlayerCharacter(plr)
+        if char and aliveModel(char) then
+            log("Killing " .. plr.Name)
+            fight(char)
+        else
+            idle()
+            log("Waiting for " .. plr.Name .. " to respawn")
+        end
+    end
+
+    -- Hair Coupon in hand + Hope prompt = Ricardo --------------------------------
+    local function useCoupon(coupon)
+        infoText:Set("Hair Coupon in the inventory")
+        if not ensureNurse() then API.setMoves(false) return end
+        idle()
+
+        local map = workspace:FindFirstChild("Map")
+        local city = map and map:FindFirstChild("RuinedCity")
+        local spawnPart = city and city:FindFirstChild("Spawn")
+        local hope = spawnPart and spawnPart:FindFirstChild("ProximityPrompt")
+        if not spawnPart then log("Spawn not loaded, go to RuinedCity") return end
+        if not (hope and hope.Enabled) then log("Hope prompt is not enabled") return end
+
+        local _, hrp, humanoid = getChar()
+        if not (hrp and humanoid) then return end
+        humanoid:EquipTool(coupon)
+        log("Using the Hair Coupon on Hope")
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.CFrame = spawnPart.CFrame + Vector3.new(0, 3, 0)
+        task.wait(0.3)
+        API.firePrompt(hope)
+        couponPending = true
+        task.wait(1.5)
+    end
+
+    local function step()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then
+            idle()
+            return
+        end
+
+        -- 1) drops go to the bank
+        local stash = findTool(function(k) return WANTED[k] end)
+        if stash then idle() storeItem(stash) return end
+        local drop = findDrop(WANTED, { "Item", "Item2" })
+        if drop then
+            idle()
+            log("Picking up " .. drop.Name)
+            API.pickup(drop)
+            return
+        end
+
+        -- 2) Ricardo
+        local ricardo = API.findBoss("Ricardo")
+        if ricardo then
+            ricardoSeen = true
+            ricardoWaitUntil = 0
+            log("Killing Ricardo")
+            fight(ricardo)
+            return
+        end
+        if ricardoSeen then
+            ricardoSeen = false
+            dropUntil = os.clock() + 8
+        end
+        idle()
+        if os.clock() < dropUntil then log("Waiting for Ricardo's drops") return end
+
+        -- 3) coupon > quest 153 > quest 152 > accept a quest
+        local coupon = findTool(function(k) return k == "haircoupon" end)
+        if couponPending and not coupon then
+            -- the coupon is gone: give Ricardo up to 20s to appear
+            couponPending = false
+            ricardoWaitUntil = os.clock() + 20
+        end
+        if not coupon and os.clock() < ricardoWaitUntil then
+            log("Waiting for Ricardo to spawn")
+            return
+        end
+        if coupon then useCoupon(coupon) return end
+
+        local quest153, quest152 = getQuest(153), getQuest(152)
+        if quest153 then questB(quest153) return end
+        if quest152 then questA(quest152) return end
+
+        infoText:Set("No quest yet")
+        if claimedA then
+            claimedA = false
+            acceptQuest(153) -- 152 was claimed and 153 did not start by itself
+        else
+            acceptQuest(152)
+        end
+    end
+
+    toggle = TabEvent:CreateToggle({
+        name = "MY HAIR COUPOOONS!!!",
+        description = "Quest 152, quest 153, then Ricardo. Uses Tokens for Toji.",
+        forgetState = true, -- not saved: it spends Tokens
+        callback = function(state)
+            HC.on, HC.target, lastLog = state, nil, ""
+            claimedA, ricardoSeen, dropUntil, nextEquip = false, false, 0, 0
+            couponPending, ricardoWaitUntil = false, 0
+            TPActive.HairFarm = state
+            API.setMoves(false)
+            if not state then API.removePlatform() end
+            setLoop("HairFarm", state, function()
+                local okStep, err = pcall(step)
+                if not okStep then log("Error: " .. tostring(err)) end
+            end, 0.3)
+            if not state and statusText then statusText:Set("Stopped") end
+        end,
+    })
+
+    local function altList()
+        local names = {}
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LP then table.insert(names, plr.Name) end
+        end
+        table.sort(names, function(a, b) return a:lower() < b:lower() end)
+        return names
+    end
+
+    altDropdown = TabEvent:CreateDropdown({
+        name = "Alt Player",
+        description = "Player to kill for quest 153",
+        options = altList(),
+        forgetState = true,
+        callback = function(selected) altName = singleValue(selected) end,
+    })
+
+    TabEvent:CreateButton({
+        name = "Refresh Alt List",
+        callback = function() altDropdown:Refresh(altList()) end,
+    })
+
+    TabEvent:CreateButton({
+        name = "Debug: Click Tokens",
+        description = "Open the Toji confirmation first. Each press tries the next click method",
+        callback = function()
+            local button, gui = findTokens()
+            if not button then
+                log("The Toji confirmation is not open")
+                return
+            end
+            clickButton(button, gui)
+        end,
+    })
+
+    statusText = TabEvent:CreateText({ name = "Hair Coupons Status", text = "Stopped" })
+    infoText = TabEvent:CreateText({ name = "Hair Coupons Quest", text = "-" })
+end
+buildHairFarm()
 
 --======================================================================--
 --                              AUTO KILL TAB
@@ -2878,7 +3539,7 @@ do
             local name = singleValue(selected)
             if not name then return end
             local okWrite = pcall(writefile, PIN_FILE, name == DEFAULT and "" or name)
-            if not okWrite then warn("[Carnation] Your executor could not save the auto load choice") end
+            if not okWrite then warn("[Fpoon] Your executor could not save the auto load choice") end
         end,
     })
 
@@ -2894,9 +3555,52 @@ do
         task.wait(1) -- after Rayfield's own autoLoad
         local name = readPin()
         local okLoad, err = pcall(function() window:Load(name) end)
-        if not okLoad then warn("[Carnation] Failed to load config:", err) end
+        if not okLoad then warn("[Fpoon] Failed to load config:", err) end
     end)
 end
 
+--====== STOP EVERYTHING ======--
+TabMisc:CreateSection({ name = "Unload" })
+
+TabMisc:CreateButton({
+    name = "Stop All Scripts and Remove UI",
+    description = "External scripts you loaded are not affected",
+    callback = function()
+        -- variables only: toggles are not changed, so the saved config stays as it is
+        autofarmEnabled, autokillEnabled, PlayerLoopActive = false, false, false
+        HS.on, HS.target, BF.on, BF.target = false, nil, false, nil
+        HC.on, HC.target = false, nil
+        Guard.block, Guard.parry, Guard.combo, Guard.farm = false, false, false, nil
+        combat.on = false
+        table.clear(TPActive)
+        table.clear(sellableItems)
+        table.clear(selectedKeys)
+
+        local function stopLoops()
+            for key in pairs(loops) do stopLoop(key) end
+        end
+        stopLoops()
+        task.delay(1, stopLoops) -- catches anything that was in the middle of a step
+
+        ESP_BOX, ESP_TRACER, ESP_NAME, ESP_DISTANCE, ESP_HEALTH = false, false, false, false, false
+        for npc in pairs(NPC_LIST) do removeESP(npc) NPC_LIST[npc] = nil end
+
+        pcall(function() RunService:Set3dRenderingEnabled(true) end)
+        defaultWalkSpeed, defaultJumpPower = 16, 50
+        local _, _, hum = getChar()
+        if hum then hum.WalkSpeed, hum.JumpPower = 16, 50 end
+
+        if _G.FpoonAntiAFK then _G.FpoonAntiAFK:Disconnect() _G.FpoonAntiAFK = nil end
+        local platform = workspace:FindFirstChild("CarnationPlatform")
+        if platform then platform:Destroy() end
+
+        task.defer(function()
+            if not pcall(function() window:Unload() end) then
+                pcall(function() Rayfield:Destroy() end)
+            end
+        end)
+    end,
+})
+
 --====== INIT ======--
-print("CC Carnation v1.0.3 (Rayfield Gen2) loaded successfully.")
+print("Fpoon 4.0 loaded successfully.")
