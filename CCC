@@ -743,11 +743,26 @@ local function runItemFarm()
 
                             hrp.AssemblyLinearVelocity = Vector3.zero
                             hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 3, 0)) * hrp.CFrame.Rotation
-                            prompt.HoldDuration = 0
+                            -- boxes are never instant: picking them up too fast breaks them
+                            local isBox, node = false, prompt
+                            while node and node.Parent ~= workspace do
+                                if node.Name:lower():find("box", 1, true) then isBox = true break end
+                                node = node.Parent
+                            end
+                            if not isBox then prompt.HoldDuration = 0 end
                             task.wait(step * 0.6)
 
                             tries[prompt] = (tries[prompt] or 0) + 1
-                            if fireproximityprompt and tries[prompt] < 3 then
+                            if isBox then
+                                prompt.HoldDuration = hold
+                                prompt:InputHoldBegin()
+                                task.wait(math.max(hold, 1))
+                                if prompt.Parent and prompt.Enabled and fireproximityprompt then
+                                    pcall(fireproximityprompt, prompt)
+                                end
+                                task.wait(0.15)
+                                prompt:InputHoldEnd()
+                            elseif fireproximityprompt and tries[prompt] < 3 then
                                 fireproximityprompt(prompt)
                             else
                                 -- still there after two visits: hold E for the original duration
@@ -1219,7 +1234,90 @@ local function presetDistance() return presetTPDistance end
 local BF = { on = false, target = nil, distance = 7 } -- boss farm
 
 local HC = { on = false, target = nil, distance = 7 } -- Hair Coupons farm
+local JB = { on = false, target = nil, distance = 7 } -- Jobs farm
 local HS = { on = false, target = nil, position = "Up", distance = 7 } -- Haunted Sword farm
+
+--====== FARM COORDINATOR (Deku + Roland <-> Hair Coupons) ======--
+-- When only one of the two toggles is on, that farm runs alone like before.
+-- When both are on, only ONE farm owns the character at a time:
+--   * Deku + Roland is the default.
+--   * Hair Coupons takes over only when (a) Deku + Roland is at a safe point (no Deku/Roland alive,
+--     no Despair prompt waiting to spawn Roland, no gloves / OA's Grace to pick up, no quest 33 turn-in,
+--     no OA's Grace left to use), (b) Hair Coupons has something to do right now (a boss to kill, the alt,
+--     a coupon with Hope enabled, drops to bank, quest to claim...) and (c) One for All [Stage 4]
+--     is in the slots or already equipped.
+--   * Hair Coupons gives the character back as soon as it has nothing to do (waiting for bosses to spawn).
+local Coord = { owner = nil, busy = {}, status = nil, lastSay = "" }
+
+function Coord.say(message)
+    if message ~= Coord.lastSay then
+        Coord.lastSay = message
+        if Coord.status then Coord.status:Set(message) end
+    end
+end
+
+-- teleport modes follow the owner, so a farm that does not own the character never holds your position
+function Coord.sync()
+    local both = BF.on and HC.on
+    if both and not Coord.owner then Coord.owner = "BF" end
+    if not both then Coord.owner = nil end
+    TPActive.BossFarm = BF.on and (not both or Coord.owner == "BF")
+    TPActive.HairFarm = HC.on and (not both or Coord.owner == "HC")
+end
+
+local function coordSwitch(new)
+    local old = Coord.owner
+    Coord.owner = new
+    if old == "BF" then BF.target = nil elseif old == "HC" then HC.target = nil end
+    if BF.api then
+        BF.api.setMoves(false)
+        BF.api.removePlatform()
+    end
+    Coord.sync()
+end
+
+function Coord.mayRun(name)
+    if not (BF.on and HC.on) then
+        if Coord.owner then
+            Coord.owner = nil
+            Coord.sync()
+        end
+        return true
+    end
+    if not Coord.owner then
+        Coord.owner = "BF"
+        Coord.sync()
+    end
+
+    if Coord.owner == "HC" then
+        if not Coord.busy.HC and not (HC.work and HC.work()) then
+            coordSwitch("BF")
+            Coord.say("Deku + Roland: waiting for Hair Coupon bosses")
+        end
+    elseif not Coord.busy.BF then
+        if BF.safe and not BF.safe() then
+            Coord.say("Deku + Roland: finishing the current cycle")
+        elseif HC.work and HC.work() then
+            if BF.api and BF.api.hasStage4() then
+                coordSwitch("HC")
+                Coord.say("Hair Coupons")
+            else
+                Coord.say("Hair Coupons paused: no OFA Stage 4 in the slots yet")
+            end
+        else
+            Coord.say("Deku + Roland: waiting for Hair Coupon bosses")
+        end
+    end
+    return Coord.owner == name
+end
+
+function Coord.run(name, step)
+    if not Coord.mayRun(name) then return nil end
+    Coord.busy[name] = true
+    local okStep, err = pcall(step)
+    Coord.busy[name] = false
+    return okStep, err
+end
 
 local TPModes = {
     {
@@ -1230,6 +1328,15 @@ local TPModes = {
         end,
         position = function() return "Up" end,
         distance = function() return HC.distance end,
+    },
+    {
+        key = "JobFarm",
+        getTarget = function()
+            local t = JB.target
+            return (t and aliveModel(t)) and t or nil, true
+        end,
+        position = function() return "Up" end,
+        distance = function() return JB.distance end,
     },
     {
         key = "SwordFarm",
@@ -2354,6 +2461,7 @@ local function buildBossFarm()
     local standNames = nil
     local sawDeku, sawRoland, pendingTurnIn, pickedGrace, movesOn = false, false, false, false, false
     local dropUntil, lastLog = 0, ""
+    local spawnWait = 0 -- a boss was just spawned: it may take a few seconds to show up in Living
     local statusText, infoText
 
     local function clean(s) return (tostring(s):lower():gsub("[^%w]", "")) end
@@ -2410,6 +2518,19 @@ local function buildBossFarm()
         end
         table.sort(slots, function(x, y) return x.number < y.number end)
         return slots
+    end
+
+    -- One for All [Stage 4] is "available" when it is the stand in use or it sits in any slot
+    local stage4Cache = { at = -10, value = false }
+    local function hasStage4()
+        if isStage4(currentStand()) then return true end
+        if os.clock() - stage4Cache.at < 1 then return stage4Cache.value end
+        local found = false
+        for _, slot in ipairs(getSlots()) do
+            if isStage4(slot.name) then found = true break end
+        end
+        stage4Cache.at, stage4Cache.value = os.clock(), found
+        return found
     end
 
     local function equip(matches, label)
@@ -2601,6 +2722,27 @@ local function buildBossFarm()
         if BF.on and hum then hum.Health = 0 end -- same method as KillAura
     end
 
+    -- Used by the coordinator: true only when Deku + Roland is NOT in the middle of a cycle.
+    -- A cycle is: Deku/Roland alive, Despair enabled (Roland can be spawned), Roland dead but the quest 33
+    -- is not claimed yet, gloves / OA's Grace on the floor (or about to drop), OA's Grace still to be used.
+    BF.safe = function()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then return true end
+
+        if findBoss("Roland") or findBoss("Deku") then return false end
+        if sawRoland or sawDeku or pendingTurnIn then return false end
+        if os.clock() < dropUntil or os.clock() < spawnWait then return false end
+        if findDrop("Item", "Gloves") or findDrop("Item2", "OA's Grace") then return false end
+        if isStage3(currentStand()) and (pickedGrace or hasGrace()) then return false end
+
+        local spawnPart = workspace:FindFirstChild("Map")
+        spawnPart = spawnPart and spawnPart:FindFirstChild("RuinedCity")
+        spawnPart = spawnPart and spawnPart:FindFirstChild("Spawn")
+        local despair = spawnPart and spawnPart:FindFirstChild("ProximityPromptB")
+        if despair and despair.Enabled then return false end -- Roland can be spawned: finish him first
+        return true
+    end
+
     local function step()
         local _, hrp, humanoid = getChar()
         if not hrp or not humanoid or humanoid.Health <= 0 then
@@ -2674,6 +2816,11 @@ local function buildBossFarm()
             if not equip(isNursefather, "Black Silence Nursefather") then return end
             prompt = despair
         elseif hope and hope.Enabled then
+            -- with a Hair Coupon in hand (and Stage 4 available) Hope belongs to Ricardo
+            if HC.on and HC.wantsHope and HC.wantsHope() then
+                log("Hope is reserved for the Hair Coupon")
+                return
+            end
             ensureQuest()
             if not ensureStage4() then return end
             prompt = hope
@@ -2689,6 +2836,7 @@ local function buildBossFarm()
         curHRP.CFrame = spawnPart.CFrame + Vector3.new(0, 3, 0)
         task.wait(0.25)
         firePrompt(prompt)
+        spawnWait = os.clock() + 6
         task.wait(1.5)
     end
 
@@ -2697,13 +2845,14 @@ local function buildBossFarm()
         flag = "AutoFarmBosses",
         callback = function(state)
             BF.on, BF.target = state, nil
-            TPActive.BossFarm = state
             sawDeku, sawRoland, pendingTurnIn, dropUntil, lastLog = false, false, false, 0, ""
+            spawnWait = 0
             setMoves(false)
             if not state then removePlatform() end
+            Coord.sync()
             setLoop("BossFarm", state, function()
-                local okStep, err = pcall(step)
-                if not okStep then log("Error: " .. tostring(err)) end
+                local okStep, err = Coord.run("BF", step)
+                if okStep == false then log("Error: " .. tostring(err)) end
             end, 0.2)
             if not state and statusText then statusText:Set("Stopped") end
         end,
@@ -2737,6 +2886,7 @@ local function buildBossFarm()
         clean = clean, currentStand = currentStand, isNurse = isNursefather, equip = equip,
         findBoss = findBoss, pickup = pickup, firePrompt = firePrompt, setMoves = setMoves,
         standOnPlatform = standOnPlatform, removePlatform = removePlatform,
+        hasStage4 = hasStage4,
     }
 end
 buildBossFarm()
@@ -2938,6 +3088,7 @@ local function buildHairFarm()
     local lastLog, nextEquip = "", 0
     local claimedA, ricardoSeen, dropUntil = false, false, 0
     local couponPending, ricardoWaitUntil = false, 0
+    local tojiTries, tojiBackoff = 0, 0 -- Toji spawn failsafe (e.g. no Tokens left)
     local WANTED = { bigbrothersglasses = true, bookofthevengeance = true }
     local BLADE = { tiantuistarsblade = true }
 
@@ -3073,7 +3224,7 @@ local function buildHairFarm()
 
     local EVENTS = { "MouseButton1Down", "MouseButton1Click", "MouseButton1Up", "Activated" }
     local METHODS = 4
-    local tokenAttempt = 0
+    local attempts = {}
 
     local function findTokens()
         local gui = LP.PlayerGui:FindFirstChild("TojiConfirmation")
@@ -3099,21 +3250,23 @@ local function buildHairFarm()
 
     -- Cobalt shows no remote, so the click is handled on the client. Each call tries the next method:
     -- 1) firesignal  2) getconnections (also with a fake mouse input)  3) real mouse click  4) gamepad selection + Enter
-    local function clickButton(button, gui)
-        tokenAttempt = tokenAttempt % METHODS + 1
-        log("Clicking Tokens (method " .. tokenAttempt .. "/" .. METHODS .. ")")
+    local function clickButton(button, gui, kind)
+        kind = kind or "Tokens"
+        local method = ((attempts[kind] or 0) % METHODS) + 1
+        attempts[kind] = method
+        log("Clicking " .. kind .. " (method " .. method .. "/" .. METHODS .. ")")
         local targets = clickTargets(button, gui)
         local center = button.AbsolutePosition + button.AbsoluteSize / 2
         local inset = (gui:IsA("ScreenGui") and gui.IgnoreGuiInset) and 0 or GuiService:GetGuiInset().Y
 
-        if tokenAttempt == 1 then
+        if method == 1 then
             if not firesignal then return end
             for _, target in ipairs(targets) do
                 for _, event in ipairs(EVENTS) do
                     pcall(function() firesignal(target[event]) end)
                 end
             end
-        elseif tokenAttempt == 2 then
+        elseif method == 2 then
             if not getconnections then return end
             local function fakeInput(state)
                 return {
@@ -3139,7 +3292,7 @@ local function buildHairFarm()
                     end
                 end)
             end
-        elseif tokenAttempt == 3 then
+        elseif method == 3 then
             pcall(function()
                 local top = LP.PlayerGui:GetGuiObjectsAtPosition(center.X, center.Y + inset)[1]
                 print("[Hair Coupons] Top GUI object at the click: " .. (top and top:GetFullName() or "none"))
@@ -3172,29 +3325,117 @@ local function buildHairFarm()
         end
     end
 
+    -- The TojiConfirmation window only has a reason to be open while we are about to spawn Toji:
+    -- quest 152 active, Toji stage (2) not done yet and no Toji alive. Otherwise it is closed by pressing
+    -- its own Cancel button (so the briefcase is not left in a broken state and you can use it later).
+    -- Only if Cancel cannot be pressed after several tries the window is hidden.
+    local cancelTries, lastCancel = 0, 0
+
+    local function closeTojiConfirmation(force)
+        local gui = LP.PlayerGui:FindFirstChild("TojiConfirmation")
+        if not gui or gui.Enabled == false then
+            cancelTries = 0
+            return
+        end
+
+        if not force then
+            local quest152 = getQuest(152)
+            local needToji = quest152 ~= nil and stageValue(quest152, 2) < 1
+            if needToji and not API.findBoss("Toji") then return end
+        end
+
+        local now = os.clock()
+        if now - lastCancel < 0.7 then return end
+        lastCancel = now
+
+        local outer = gui:FindFirstChild("Outer")
+        local cancel = (outer and outer:FindFirstChild("Cancel")) or gui:FindFirstChild("Cancel", true)
+        cancelTries = cancelTries + 1
+        if cancel and cancelTries <= 8 then
+            clickButton(cancel, gui, "Cancel")
+        else
+            gui.Enabled = false -- last resort
+        end
+    end
+
+    -- Lei Heng / The Capo ------------------------------------------------------
+    -- Kill-aura method (Health = 0) from the invisible platform 30 studs above the briefcase.
+    -- On our side their Health can read 0 while they are still alive on the server, so we only
+    -- stop when the model is really gone from Living. While it is still there: go 1 stud above it,
+    -- kill again, return to the exact same spot on the platform, and repeat.
+    -- Returns true while one of them is in Living (the step must not do anything else).
+    local GUARD_BOSSES = { "Lei Heng", "The Capo" }
+
+    local function findPresent(name)
+        local living = getLiving()
+        local model = living and living:FindFirstChild(name)
+        if model and not Players:GetPlayerFromCharacter(model) then return model end
+    end
+
+    local function killGuards(briefcase)
+        for _, bossName in ipairs(GUARD_BOSSES) do
+            local target = findPresent(bossName)
+            if target then
+                log("Killing " .. bossName)
+                HC.target = nil
+                API.setMoves(false)
+
+                local anchor = briefcase or target:FindFirstChild("HumanoidRootPart")
+                if not anchor then return true end
+                API.standOnPlatform(anchor)
+                task.wait(0.4)
+
+                local hum = target:FindFirstChildOfClass("Humanoid")
+                if HC.on and hum then hum.Health = 0 end
+                task.wait(0.5)
+
+                if HC.on and target.Parent then
+                    local root = target:FindFirstChild("HumanoidRootPart")
+                    local _, hrp = getChar()
+                    if root and hrp then
+                        local home = hrp.CFrame
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                        hrp.CFrame = CFrame.new(root.Position + Vector3.new(0, 1, 0))
+                        task.wait(0.2)
+                        if hum then hum.Health = 0 end
+                        task.wait(0.2)
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                        hrp.CFrame = home
+                    end
+                end
+                return true
+            end
+        end
+        return false
+    end
+
     -- called only while Toji himself is not alive
     local function spawnToji()
         local briefcase = getBriefcase()
         if not briefcase then log("Toji arena not loaded, go to NewSakura") idle() return end
 
-        -- The Capo: kill-aura method from 30 studs above the briefcase
-        local capo = API.findBoss("The Capo")
-        if capo then
-            log("Killing The Capo")
-            HC.target = nil
-            API.setMoves(false)
-            API.standOnPlatform(briefcase)
-            task.wait(0.4)
-            local hum = capo:FindFirstChildOfClass("Humanoid")
-            if HC.on and hum then hum.Health = 0 end
-            return
-        end
         API.removePlatform()
 
         local blade = findDrop(BLADE, { "Item2" })
         if blade then
             idle()
             API.pickup(blade)
+            return
+        end
+
+        -- failsafe: if Toji does not spawn after many tries (no Tokens?), pause and let Deku + Roland run
+        if os.clock() < tojiBackoff then
+            idle()
+            log("Toji did not spawn (Tokens?), trying again later")
+            return
+        end
+        tojiTries = tojiTries + 1
+        if tojiTries > 14 then
+            tojiTries = 0
+            tojiBackoff = os.clock() + 120
+            idle()
+            closeTojiConfirmation(true)
+            log("Toji did not spawn (Tokens?), pausing for 2 minutes")
             return
         end
 
@@ -3205,7 +3446,7 @@ local function buildHairFarm()
             task.wait(1.5)
             return
         end
-        tokenAttempt = 0
+        attempts.Tokens = 0
 
         -- open the confirmation by interacting with the briefcase
         local prompt = briefcase:FindFirstChildWhichIsA("ProximityPrompt", true)
@@ -3220,6 +3461,8 @@ local function buildHairFarm()
     end
 
     -- quest 152: Jotaro Kujo (stage 3), Choso (stage 1), Toji (stage 2) -----------
+    -- Priority: Jotaro / Choso alive first -> Lei Heng / The Capo -> Toji alive -> spawn Toji.
+    -- Toji is never chased first: if Choso or Jotaro are around they die before Toji is fought or spawned.
     local function questA(quest)
         local jotaro, choso, toji = stageValue(quest, 3), stageValue(quest, 1), stageValue(quest, 2)
         infoText:Set("Quest 152 | Jotaro " .. jotaro .. "/1 | Choso " .. choso .. "/1 | Toji " .. toji .. "/1")
@@ -3243,8 +3486,11 @@ local function buildHairFarm()
         end
 
         if toji < 1 then
+            if killGuards(getBriefcase()) then return end -- Lei Heng / The Capo
+
             local boss = API.findBoss("Toji")
             if boss then
+                tojiTries = 0
                 log("Killing Toji")
                 fight(boss)
             else
@@ -3290,6 +3536,14 @@ local function buildHairFarm()
     end
 
     -- Hair Coupon in hand + Hope prompt = Ricardo --------------------------------
+    local function hopeEnabled()
+        local map = workspace:FindFirstChild("Map")
+        local city = map and map:FindFirstChild("RuinedCity")
+        local spawnPart = city and city:FindFirstChild("Spawn")
+        local hope = spawnPart and spawnPart:FindFirstChild("ProximityPrompt")
+        return hope ~= nil and hope.Enabled
+    end
+
     local function useCoupon(coupon)
         infoText:Set("Hair Coupon in the inventory")
         if not ensureNurse() then API.setMoves(false) return end
@@ -3314,12 +3568,59 @@ local function buildHairFarm()
         task.wait(1.5)
     end
 
+    -- Used by the coordinator (no side effects): does Hair Coupons have something to do RIGHT NOW?
+    -- When this is false the farm is only waiting for bosses to spawn, so Deku + Roland can run.
+    HC.work = function()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then return false end
+
+        -- drops to bank / Ricardo and his drops
+        if findTool(function(k) return WANTED[k] end) or findDrop(WANTED, { "Item", "Item2" }) then return true end
+        if API.findBoss("Ricardo") or ricardoSeen or couponPending then return true end
+        if os.clock() < dropUntil or os.clock() < ricardoWaitUntil then return true end
+
+        -- coupon in hand: only useful while Hope is enabled
+        if findTool(function(k) return k == "haircoupon" end) then return hopeEnabled() end
+
+        local quest153, quest152 = getQuest(153), getQuest(152)
+        if quest153 then
+            if stageValue(quest153, 1) >= 5 then return true end -- claim
+            local plr = altName and findPlayerByName(altName)
+            local char = plr and getPlayerCharacter(plr)
+            return char ~= nil and aliveModel(char)
+        end
+
+        if quest152 then
+            local jotaro, choso, toji = stageValue(quest152, 3), stageValue(quest152, 1), stageValue(quest152, 2)
+            if jotaro >= 1 and choso >= 1 and toji >= 1 then return true end -- claim
+            if jotaro < 1 and API.findBoss("Jotaro Kujo") then return true end
+            if choso < 1 and API.findBoss("Choso") then return true end
+            if toji < 1 then
+                if findPresent("Lei Heng") or findPresent("The Capo") or API.findBoss("Toji") then return true end
+                if findDrop(BLADE, { "Item2" }) then return true end
+                -- Toji can be spawned at any time (Tokens)
+                return os.clock() >= tojiBackoff and getBriefcase() ~= nil
+            end
+            return false -- waiting for Jotaro / Choso to spawn
+        end
+
+        return true -- no quest yet: accept one
+    end
+
+    -- Hope is kept for the coupon only when Hair Coupons can really run (Stage 4 available)
+    HC.wantsHope = function()
+        return findTool(function(k) return k == "haircoupon" end) ~= nil and API.hasStage4()
+    end
+
     local function step()
         local _, hrp, humanoid = getChar()
         if not hrp or not humanoid or humanoid.Health <= 0 then
             idle()
             return
         end
+
+        -- the Toji confirmation must not stay open once Toji is done or already spawned
+        closeTojiConfirmation()
 
         -- 1) drops go to the bank
         local stash = findTool(function(k) return WANTED[k] end)
@@ -3376,20 +3677,26 @@ local function buildHairFarm()
 
     toggle = TabEvent:CreateToggle({
         name = "MY HAIR COUPOOONS!!!",
-        description = "Quest 152, quest 153, then Ricardo. Uses Tokens for Toji.",
+        description = "Quest 152, quest 153, then Ricardo. Uses Tokens for Toji. Works together with Deku + Roland.",
         forgetState = true, -- not saved: it spends Tokens
         callback = function(state)
             HC.on, HC.target, lastLog = state, nil, ""
             claimedA, ricardoSeen, dropUntil, nextEquip = false, false, 0, 0
             couponPending, ricardoWaitUntil = false, 0
-            TPActive.HairFarm = state
+            tojiTries, tojiBackoff = 0, 0
             API.setMoves(false)
             if not state then API.removePlatform() end
+            Coord.sync()
             setLoop("HairFarm", state, function()
-                local okStep, err = pcall(step)
-                if not okStep then log("Error: " .. tostring(err)) end
+                local okStep, err = Coord.run("HC", step)
+                if okStep == false then log("Error: " .. tostring(err)) end
             end, 0.3)
-            if not state and statusText then statusText:Set("Stopped") end
+            -- separate fast loop: closes TojiConfirmation even while step() is busy waiting
+            setLoop("HairConfirm", state, closeTojiConfirmation, 0.15)
+            if not state then
+                task.spawn(function() closeTojiConfirmation(true) end) -- leave the briefcase usable
+                if statusText then statusText:Set("Stopped") end
+            end
         end,
     })
 
@@ -3430,8 +3737,526 @@ local function buildHairFarm()
 
     statusText = TabEvent:CreateText({ name = "Hair Coupons Status", text = "Stopped" })
     infoText = TabEvent:CreateText({ name = "Hair Coupons Quest", text = "-" })
+    Coord.status = TabEvent:CreateText({ name = "Deku/Roland + Hair Coupons", text = "-" })
 end
 buildHairFarm()
+
+TabEvent:CreateSection({ name = "One For All" })
+
+TabEvent:CreateToggle({
+    name = "Auto Obtain OFA (Kuzma)",
+    description = "Standless and Kuzma spawned: gets One for All [Stage 1]",
+    flag = "AutoObtainOFA",
+    callback = function(state)
+        setLoop("ObtainOFA", state, function()
+            local data = LP:FindFirstChild("Data")
+            local stand = data and data:FindFirstChild("StandName")
+            local map = workspace:FindFirstChild("Map")
+            local npcs = map and map:FindFirstChild("NPCs")
+            if not (stand and npcs and npcs:FindFirstChild("Kuzma")) then return end
+
+            local name = (tostring(stand.Value):lower():gsub("[^%w]", ""))
+            if name ~= "" and name ~= "none" and name ~= "standless" then return end
+
+            fireRemote({ "Shared", "Network", "GlobalUsedRemotes", "ObtainOFA" })
+            task.wait(3)
+        end, 1)
+    end,
+})
+
+TabEvent:CreateSection({ name = "Jobs" })
+
+local function buildJobFarm()
+    local API = BF.api
+    local clean = API.clean
+
+    -- Accept(id) is JobRemote.Accept:InvokeServer(id), ClaimQuest(quest) gives the reward
+    local JOBS = {
+        { id = 2, name = "Food Delivery", quest = 148 },
+        { id = 3, name = "Boxes",         quest = 149 },
+        { id = 1, name = "Kill Player",   quest = 147 },
+        { id = 4, name = "Kill By Stand", quest = 150 },
+    }
+    local selected = { ["Food Delivery"] = true, ["Boxes"] = true }
+    local statusText, infoText, progressText
+    local current, sawTarget, acceptedAt, nextAccept = nil, false, 0, 0
+    local lastDone = {}
+    local lastLog, nextEquip = "", 0
+    local boxTries = setmetatable({}, { __mode = "k" })
+    local holdTimes = setmetatable({}, { __mode = "k" })
+    local BOX_MIN_HOLD = 1 -- boxes are never picked up instantly (barrels and chests always are)
+
+    local function log(message)
+        if message ~= lastLog then
+            lastLog = message
+            print("[Jobs] " .. message)
+            if statusText then statusText:Set(message) end
+        end
+    end
+
+    -- JobFolder values (TargetFood, TargetPlayer, TargetSpec): "" when empty
+    local function folderValue(name)
+        local folder = LP:FindFirstChild("JobFolder")
+        local value = folder and folder:FindFirstChild(name)
+        if not (value and value:IsA("ValueBase")) or value.Value == nil then return "" end
+        return tostring(value.Value)
+    end
+
+    -- Cooldown comes from the job menu: PlayerGui.JobInterface.Menu.Banner.Center.Quest<id>.Token.
+    -- Its LocalizationMatchedSourceText has "Cooldown" and a number while the job is on cooldown;
+    -- any other text means the job is available.
+    local function menuToken(id)
+        local node = LP.PlayerGui:FindFirstChild("JobInterface")
+        for _, name in ipairs({ "Menu", "Banner", "Center", "Quest" .. id, "Token" }) do
+            node = node and node:FindFirstChild(name)
+        end
+        return node
+    end
+
+    -- returns the remaining number (0 = available) and the text to show
+    local function cooldownOf(id)
+        local token = menuToken(id)
+        if token then
+            local okText, text = pcall(function() return token.LocalizationMatchedSourceText end)
+            if not okText or text == nil or text == "" then
+                okText, text = pcall(function() return token.Text end)
+            end
+            text = okText and tostring(text) or ""
+            local number = text:match("%d+")
+            if text:lower():find("cooldown", 1, true) and number and tonumber(number) ~= 0 then
+                return tonumber(number), text
+            end
+            return 0, text ~= "" and text or "ready"
+        end
+
+        -- menu not found: old method (Data.SecondaryData.JobCooldowns.Job<id>)
+        local data = LP:FindFirstChild("Data")
+        local secondary = data and data:FindFirstChild("SecondaryData")
+        local cooldowns = secondary and secondary:FindFirstChild("JobCooldowns")
+        local value = cooldowns and cooldowns:FindFirstChild("Job" .. id)
+        local amount = (value and value:IsA("ValueBase") and tonumber(value.Value)) or 0
+        return amount, amount ~= 0 and tostring(amount) or "ready"
+    end
+
+    local function getQuestEntry(id)
+        local data = LP:FindFirstChild("Data")
+        for _, spot in ipairs({ "player", "QuestFolder", "Quests" }) do
+            local folder = spot == "player" and LP:FindFirstChild("QuestFolder") or (data and data:FindFirstChild(spot))
+            local quest = folder and folder:FindFirstChild(tostring(id))
+            if quest then return quest end
+        end
+    end
+
+    -- the active job is the one with a target in JobFolder or a quest entry; a job on cooldown cannot be active
+    local function detectActive()
+        local candidates = {
+            { JOBS[1], folderValue("TargetFood") ~= "" or getQuestEntry(148) ~= nil },
+            { JOBS[2], getQuestEntry(149) ~= nil },
+            { JOBS[3], folderValue("TargetPlayer") ~= "" or getQuestEntry(147) ~= nil },
+            { JOBS[4], folderValue("TargetSpec") ~= "" or getQuestEntry(150) ~= nil },
+        }
+        for _, entry in ipairs(candidates) do
+            local job = entry[1]
+            if entry[2] and cooldownOf(job.id) == 0 and os.clock() - (lastDone[job.id] or -100) > 8 then
+                return job
+            end
+        end
+    end
+
+    local killState = { seenAlive = false, deadSince = nil, nextClaim = 0 }
+
+    -- every job starts from a clean state (this also clears the old progress text)
+    local function startJob(job, seen)
+        table.clear(boxTries)
+        killState.seenAlive, killState.deadSince, killState.nextClaim = false, nil, 0
+        current, sawTarget, acceptedAt = job, seen, os.clock()
+        if progressText then progressText:Set("-") end
+    end
+
+    local function ensureNurse()
+        if API.isNurse(API.currentStand()) then return true end
+        if os.clock() < nextEquip then return false end
+        log("Switching to Index Nursefather")
+        if API.equip(API.isNurse, "Index Nursefather") then return true end
+        nextEquip = os.clock() + 5
+        log("Could not switch to Index Nursefather, check your slots")
+        return false
+    end
+
+    local function idle()
+        JB.target = nil
+        API.setMoves(false)
+    end
+
+    local function accept(job)
+        local remote = getRemote("Shared", "Network", "JobRemote", "Accept")
+        if not remote then
+            log("JobRemote.Accept not found")
+            nextAccept = os.clock() + 5
+            return
+        end
+        log("Accepting job: " .. job.name)
+        startJob(job, false)
+        pcall(function() remote:InvokeServer(job.id) end)
+        task.wait(1)
+    end
+
+    -- returns true when the claim worked (quest entry gone). If it did not, the job stays current
+    -- and the claim is tried again on the next pass.
+    local function finish(job)
+        idle()
+        log("Claiming " .. job.name)
+        fireRemote({ "Shared", "Network", "QuestRemotes", "ClaimQuest" }, job.quest)
+        local started = os.clock()
+        while JB.on and getQuestEntry(job.quest) and os.clock() - started < 4 do task.wait(0.2) end
+        if getQuestEntry(job.quest) then
+            log("Claim of " .. job.name .. " did not remove the quest, trying again")
+            return false
+        end
+        lastDone[job.id] = os.clock()
+        current, sawTarget = nil, false
+        if progressText then progressText:Set("-") end
+        return true
+    end
+
+    -- the job never showed any sign of starting: forget it and retry later
+    local function giveUp(reason)
+        idle()
+        log(reason)
+        current, sawTarget = nil, false
+        nextAccept = os.clock() + 10
+    end
+
+    -- Food Delivery -----------------------------------------------------------
+    local function deliver(name)
+        local folder = workspace:FindFirstChild("UmaSeries")
+        local target = folder and folder:FindFirstChild(name)
+        local part = target and (target:IsA("BasePart") and target or target:FindFirstChildWhichIsA("BasePart", true))
+        local _, hrp = getChar()
+        if not (part and hrp) then
+            log("Delivery target not found: " .. name)
+            return
+        end
+        log("Delivering to " .. name)
+        JB.target = nil
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.CFrame = part.CFrame
+        task.wait(0.3)
+        if firetouchinterest then
+            pcall(function()
+                firetouchinterest(hrp, part, 0)
+                task.wait(0.05)
+                firetouchinterest(hrp, part, 1)
+            end)
+        end
+        local prompt = target:FindFirstChildWhichIsA("ProximityPrompt", true)
+        if prompt then API.firePrompt(prompt) end
+        task.wait(0.7)
+    end
+
+    -- Boxes job: the "box" can also spawn as a Barrel or a Chest --------------------
+    -- box    -> never instant (hold E for the real time, then confirm)
+    -- barrel -> instant, normal speed (they bug if they are held)
+    -- chest  -> instant, normal speed
+    local function crateKind(prompt)
+        local node = prompt
+        while node and node.Parent ~= workspace do
+            local name = node.Name:lower():gsub("%s+", "")
+            if name ~= "chestkey" then
+                if name:find("box", 1, true) then return "box" end
+                if name:find("barrel", 1, true) then return "barrel" end
+                if name:find("chest", 1, true) then return "chest" end
+            end
+            node = node.Parent
+        end
+        return nil
+    end
+
+    -- nearest crate first. One that failed 3 times is skipped for 20s and then tried again,
+    -- so the farm never ends up standing on a crate doing nothing.
+    local function pickCrate()
+        local _, hrp = getChar()
+        if not hrp then return false end
+        local now = os.clock()
+
+        local bestPrompt, bestPart, bestKind, bestDistance
+        for _, folderName in ipairs({ "Item", "Item2" }) do
+            local folder = workspace:FindFirstChild(folderName)
+            for _, prompt in ipairs(folder and folder:GetDescendants() or {}) do
+                if prompt:IsA("ProximityPrompt") and prompt.Enabled then
+                    local kind = crateKind(prompt)
+                    if kind then
+                        local tried = boxTries[prompt]
+                        if not tried or tried.count < 3 or now - tried.last > 20 then
+                            local part = prompt:FindFirstAncestorWhichIsA("BasePart")
+                            if not part then
+                                local model = prompt:FindFirstAncestorWhichIsA("Model")
+                                part = model and model:FindFirstChildWhichIsA("BasePart", true)
+                            end
+                            if part then
+                                local distance = (part.Position - hrp.Position).Magnitude
+                                if not bestDistance or distance < bestDistance then
+                                    bestPrompt, bestPart, bestKind, bestDistance = prompt, part, kind, distance
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        if not bestPrompt then return false end
+
+        local tried = boxTries[bestPrompt]
+        if not tried or tried.count >= 3 then
+            tried = { count = 0, last = now }
+            boxTries[bestPrompt] = tried
+        end
+        tried.count = tried.count + 1
+        tried.last = now
+
+        holdTimes[bestPrompt] = holdTimes[bestPrompt] or bestPrompt.HoldDuration
+        local hold = holdTimes[bestPrompt]
+        log("Picking up a " .. bestKind)
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.CFrame = CFrame.new(bestPart.Position + Vector3.new(0, 2.5, 0))
+        task.wait(0.35)
+        bestPrompt.RequiresLineOfSight = false
+
+        if bestKind == "box" then
+            -- never instant: hold E for the real time, then confirm the trigger
+            bestPrompt.HoldDuration = hold
+            bestPrompt:InputHoldBegin()
+            task.wait(math.max(hold, BOX_MIN_HOLD))
+            if bestPrompt.Parent and bestPrompt.Enabled and fireproximityprompt then
+                pcall(fireproximityprompt, bestPrompt)
+            end
+            task.wait(0.15)
+            bestPrompt:InputHoldEnd()
+            task.wait(0.4)
+        else
+            -- barrel / chest: instant, at the normal pace
+            bestPrompt.HoldDuration = 0
+            if fireproximityprompt then
+                pcall(fireproximityprompt, bestPrompt)
+            else
+                bestPrompt:InputHoldBegin()
+                task.wait()
+                bestPrompt:InputHoldEnd()
+            end
+            task.wait(0.4)
+        end
+        return true
+    end
+
+    -- Kill jobs ---------------------------------------------------------------
+    local function findPlayerByStand(spec)
+        local wanted = clean(spec)
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LP then
+                local data = plr:FindFirstChild("Data")
+                local stand = data and data:FindFirstChild("StandName")
+                if stand and clean(stand.Value) == wanted then return plr end
+            end
+        end
+    end
+
+    -- 7 studs above the player with the Auto Moves tab settings
+    local function fightPlayer(plr)
+        if not ensureNurse() then API.setMoves(false) return end
+        local char = getPlayerCharacter(plr)
+        if char and aliveModel(char) then
+            log("Killing " .. plr.Name)
+            JB.target, JB.distance = char, 7
+            API.setMoves(true)
+        else
+            idle()
+            log("Waiting for " .. plr.Name .. " to respawn")
+        end
+    end
+
+    -- quest entry progress, e.g. QuestFolder["147"]["1"] with the attribute REQUIRED
+    local function killProgress(job)
+        local quest = getQuestEntry(job.quest)
+        local entry = quest and quest:FindFirstChild("1")
+        if entry and entry:IsA("ValueBase") then
+            return tonumber(entry.Value) or 0, tonumber(entry:GetAttribute("REQUIRED"))
+        end
+    end
+
+    local function runKill(job, targetName, plr)
+        local value, required = killProgress(job)
+        if value then
+            progressText:Set("Kills " .. value .. "/" .. tostring(required or "?") .. " | Target: " .. targetName)
+        else
+            progressText:Set("Target: " .. targetName)
+        end
+        if value and required and value >= required then
+            finish(job)
+            return
+        end
+
+        local char = plr and getPlayerCharacter(plr)
+        if char and aliveModel(char) then
+            killState.seenAlive, killState.deadSince = true, nil
+        elseif killState.seenAlive then
+            -- the target died: claim (the target value may stay set until the claim)
+            killState.deadSince = killState.deadSince or os.clock()
+            if os.clock() - killState.deadSince > 1.5 and os.clock() >= killState.nextClaim then
+                killState.nextClaim = os.clock() + 6
+                finish(job)
+                return
+            end
+        end
+
+        if plr then
+            fightPlayer(plr)
+        else
+            idle()
+            log(targetName .. " is not in the server")
+        end
+    end
+
+    local function runJob(job)
+        local waited = os.clock() - acceptedAt
+
+        if job.id == 2 then
+            local food = folderValue("TargetFood")
+            if food ~= "" then
+                sawTarget = true
+                progressText:Set("Delivering to " .. food)
+                deliver(food)
+            elseif sawTarget then
+                task.wait(2) -- a new delivery may start right after one is done
+                if folderValue("TargetFood") == "" then finish(job) end
+            elseif waited > 8 then
+                giveUp("Food Delivery did not start")
+            end
+
+        elseif job.id == 3 then
+            local quest = getQuestEntry(149)
+            if not quest then
+                if sawTarget then
+                    lastDone[job.id] = os.clock()
+                    current, sawTarget = nil, false
+                    progressText:Set("-")
+                elseif waited > 8 then
+                    giveUp("Boxes job did not start")
+                end
+                return
+            end
+            sawTarget = true
+            local entry = quest:FindFirstChild("1")
+            local value = (entry and entry:IsA("ValueBase") and tonumber(entry.Value)) or 0
+            local required = entry and tonumber(entry:GetAttribute("REQUIRED"))
+            progressText:Set("Boxes " .. value .. "/" .. tostring(required or "?"))
+            if required and value >= required then
+                finish(job)
+            elseif not pickCrate() then
+                idle()
+                log("Waiting for boxes / barrels / chests to spawn")
+            end
+
+        elseif job.id == 1 then
+            local name = folderValue("TargetPlayer")
+            if name ~= "" then
+                sawTarget = true
+                runKill(job, name, findPlayerByName(name))
+            elseif sawTarget or getQuestEntry(job.quest) then
+                finish(job)
+            elseif waited > 8 then
+                giveUp("Kill Player job did not start")
+            end
+
+        elseif job.id == 4 then
+            local spec = folderValue("TargetSpec")
+            if spec ~= "" then
+                sawTarget = true
+                local plr = findPlayerByStand(spec)
+                if plr then
+                    runKill(job, plr.Name, plr)
+                else
+                    idle()
+                    progressText:Set("Stand: " .. spec)
+                    log("No player in the server has the stand " .. spec)
+                end
+            elseif sawTarget or getQuestEntry(job.quest) then
+                finish(job)
+            elseif waited > 8 then
+                giveUp("Kill By Stand job did not start")
+            end
+        end
+    end
+
+    local function step()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then
+            idle()
+            return
+        end
+
+        local parts = {}
+        for _, job in ipairs(JOBS) do
+            local cooldown, label = cooldownOf(job.id)
+            table.insert(parts, job.name .. ": " .. (cooldown ~= 0 and label or "ready"))
+        end
+        infoText:Set(table.concat(parts, " | "))
+
+        -- only one job at a time
+        if not current then
+            local active = detectActive()
+            if active then startJob(active, true) end
+        end
+        if current then
+            runJob(current)
+            return
+        end
+
+        idle()
+        if os.clock() < nextAccept then return end
+        for _, job in ipairs(JOBS) do
+            if selected[job.name] and cooldownOf(job.id) == 0 and os.clock() - (lastDone[job.id] or -100) > 6 then
+                accept(job)
+                return
+            end
+        end
+        log("All selected jobs are on cooldown")
+    end
+
+    TabEvent:CreateToggle({
+        name = "Auto Jobs",
+        description = "Runs the selected jobs one at a time and waits for each cooldown",
+        flag = "AutoJobs",
+        callback = function(state)
+            JB.on, JB.target, lastLog = state, nil, ""
+            current, sawTarget, nextAccept, nextEquip = nil, false, 0, 0
+            TPActive.JobFarm = state
+            API.setMoves(false)
+            setLoop("JobFarm", state, function()
+                local okStep, err = pcall(step)
+                if not okStep then log("Error: " .. tostring(err)) end
+            end, 0.3)
+            if not state and statusText then statusText:Set("Stopped") end
+        end,
+    })
+
+    TabEvent:CreateDropdown({
+        name = "Jobs to Run",
+        description = "Kill jobs use the Index Nursefather and the Auto Moves tab settings",
+        flag = "JobsToRun",
+        options = { "Food Delivery", "Boxes", "Kill Player", "Kill By Stand" },
+        value = { "Food Delivery", "Boxes" },
+        multiSelect = true,
+        callback = function(chosen)
+            table.clear(selected)
+            for _, name in ipairs(chosen or {}) do selected[name] = true end
+        end,
+    })
+
+    statusText = TabEvent:CreateText({ name = "Jobs Status", text = "Stopped" })
+    infoText = TabEvent:CreateText({ name = "Job Cooldowns", text = "-" })
+    progressText = TabEvent:CreateText({ name = "Job Progress", text = "-" })
+end
+buildJobFarm()
 
 --======================================================================--
 --                              AUTO KILL TAB
@@ -3570,6 +4395,8 @@ TabMisc:CreateButton({
         autofarmEnabled, autokillEnabled, PlayerLoopActive = false, false, false
         HS.on, HS.target, BF.on, BF.target = false, nil, false, nil
         HC.on, HC.target = false, nil
+        JB.on, JB.target = false, nil
+        Coord.owner = nil
         Guard.block, Guard.parry, Guard.combo, Guard.farm = false, false, false, nil
         combat.on = false
         table.clear(TPActive)
