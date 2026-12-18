@@ -5,7 +5,7 @@ local ok, Rayfield = pcall(function()
     return loadstring(game:HttpGet("https://sirius.menu/gen2"))()
 end)
 if not ok or not Rayfield then
-    warn("[Fpoon] Rayfield Gen2 failed to load:", Rayfield)
+    warn("[CCC] Rayfield Gen2 failed to load:", Rayfield)
     return
 end
 
@@ -155,7 +155,7 @@ local customThemes = {
 
 --====== WINDOW ======--
 local window = Rayfield:CreateWindow({
-    name = "Fpoon 4.0",
+    name = "CCC",
     sidebarLayout = true,
     theme = customThemes.Ricardo,
     configuration = {
@@ -186,11 +186,10 @@ local autokillEnabled, autokillRunning = false, false
 local AK_DISTANCE, AK_DELAY = 9, 0.1
 
 local farmSpeed, promptDelay = 4, 0.1 -- farmSpeed = items per second
-local livingTPDistance = 6.7
-_G.TeleportPosition = "Back"
+_G.TeleportPosition = "Up"
 
 local selectedLivingNPC = nil
-local livingNPCNames, livingNPCObjects = {}, {}
+local livingNPCNames, livingNPCObjects, livingNPCBase = {}, {}, {}
 local selectedNPC, selectedArea = nil, nil
 local playerNames = {}
 local selectedPlayerLoop, selectedPlayerObj = nil, nil
@@ -251,7 +250,7 @@ local function fireRemote(path, ...)
     if r then
         r:FireServer(...)
     else
-        warn("[Fpoon] Remote not found: " .. table.concat(path, "."))
+        warn("[CCC] Remote not found: " .. table.concat(path, "."))
     end
 end
 
@@ -815,17 +814,20 @@ end
 local function scanLiving()
     table.clear(livingNPCNames)
     table.clear(livingNPCObjects)
+    table.clear(livingNPCBase)
     local folder = getLiving()
     if not folder then return end
     local count = {}
     for _, npc in ipairs(folder:GetChildren()) do
-        if npc:IsA("Model") and npc:FindFirstChild("Humanoid") and npc:FindFirstChild("HumanoidRootPart")
+        local npcHum = npc:IsA("Model") and npc:FindFirstChildOfClass("Humanoid")
+        if npcHum and npcHum.Health > 0 and npc:FindFirstChild("HumanoidRootPart")
             and not Players:GetPlayerFromCharacter(npc) then
             count[npc.Name] = (count[npc.Name] or 0) + 1
             local display = npc.Name
             if count[npc.Name] > 1 then display = display .. " " .. count[npc.Name] end
             table.insert(livingNPCNames, display)
             livingNPCObjects[display] = npc
+            livingNPCBase[display] = npc.Name
         end
     end
     table.sort(livingNPCNames, function(a, b) return a:lower() < b:lower() end)
@@ -838,16 +840,43 @@ local function refreshLivingNPCList()
     if livingDropdown and selectedLivingNPC then livingDropdown:Set(selectedLivingNPC) end
 end
 
-local lastScan = 0
+-- Resolved by NAME every time: when the NPC dies/respawns the model is a new object (or the old
+-- corpse stays in Living), so a stored object would point to a dead model. Nearest alive one wins.
+local function findAliveLiving(name)
+    local living = getLiving()
+    if not living or not name then return nil end
+    local _, myHRP = getChar()
+    local best, bestDist
+    for _, m in ipairs(living:GetChildren()) do
+        if m.Name == name and m:IsA("Model") and not Players:GetPlayerFromCharacter(m) then
+            local root = m:FindFirstChild("HumanoidRootPart")
+            local hum = m:FindFirstChildOfClass("Humanoid")
+            if root and (not hum or hum.Health > 0) then
+                local dist = myHRP and (root.Position - myHRP.Position).Magnitude or 0
+                if not bestDist or dist < bestDist then best, bestDist = m, dist end
+            end
+        end
+    end
+    return best
+end
+
 local function getLivingNPC(displayName)
     if not displayName then return nil end
     local npc = livingNPCObjects[displayName]
-    if npc and npc.Parent and npc:IsDescendantOf(workspace) then return npc end
-    if os.clock() - lastScan > 1 then
-        lastScan = os.clock()
-        scanLiving() -- data only, does not touch the UI
+    if npc and npc.Parent and npc:IsDescendantOf(workspace) then
+        local root = npc:FindFirstChild("HumanoidRootPart")
+        local hum = npc:FindFirstChildOfClass("Humanoid")
+        if root and (not hum or hum.Health > 0) then return npc end
     end
-    return livingNPCObjects[displayName]
+
+    local found = findAliveLiving(livingNPCBase[displayName] or displayName)
+    if not found then
+        -- saved selection like "Thug 2": try again without the counter
+        local stripped = displayName:gsub("%s%d+$", "")
+        if stripped ~= displayName then found = findAliveLiving(stripped) end
+    end
+    if found then livingNPCObjects[displayName] = found end
+    return found
 end
 
 local function refreshNPCList()
@@ -1180,7 +1209,7 @@ local function m1FireSpecific()
     if #M1.targets == 0 then
         if not M1.warned then
             M1.warned = true
-            warn("[Fpoon] Auto M1: no kit remote matched your character. Pick one manually in 'M1 Character Remote'.")
+            warn("[CCC] Auto M1: no kit remote matched your character. Pick one manually in 'M1 Character Remote'.")
         end
         return
     end
@@ -1199,7 +1228,7 @@ end)
 -- One loop decides who controls your position. Highest priority first:
 -- Player Kill > Bosses > Q3Boss > Hollows > Curses > Others > Living > Auto Farm
 local TPActive = {}
-local presetTPDistance = 5
+local presetTPDistance = 7 -- shared by every preset and by Living
 local presetSelected = { Bosses = {}, Hollows = {}, Curses = {}, Others = {} }
 local tpCache = {}
 local tpRotHum = nil
@@ -1216,38 +1245,52 @@ local function firstSelected(key)
     if not selected or #selected == 0 then return nil end
     local living = getLiving()
     if not living then return nil end
+    local function key(n) return (tostring(n):lower():gsub("[^%w]", "")) end
     local order = {}
-    for i, name in ipairs(selected) do order[name] = order[name] or i end
+    for i, name in ipairs(selected) do order[key(name)] = order[key(name)] or i end
     local best, bestIdx
     for _, m in ipairs(living:GetChildren()) do
-        local idx = order[m.Name]
-        if idx and (not bestIdx or idx < bestIdx) and aliveModel(m) then
+        local k = key(m.Name)
+        local idx = order[k] or order[(k:gsub("%d+$", ""))]
+        if idx and (not bestIdx or idx < bestIdx) and not Players:GetPlayerFromCharacter(m) and aliveModel(m) then
             best, bestIdx = m, idx
         end
     end
     return best
 end
 
-local function presetPosition() return _G.TeleportPosition or "Back" end
+local function presetPosition() return _G.TeleportPosition or "Up" end
 local function presetDistance() return presetTPDistance end
 
 local BF = { on = false, target = nil, distance = 7 } -- boss farm
 
 local HC = { on = false, target = nil, distance = 7 } -- Hair Coupons farm
+local DIO = { on = false, target = nil, distance = 7 } -- Auto Dio farm
+local BK = { on = false, target = nil, distance = 7 } -- Auto Bamboo Hat Kim farm
 local JB = { on = false, target = nil, distance = 7 } -- Jobs farm
 local HS = { on = false, target = nil, position = "Up", distance = 7 } -- Haunted Sword farm
 
---====== FARM COORDINATOR (Deku + Roland <-> Hair Coupons) ======--
--- When only one of the two toggles is on, that farm runs alone like before.
--- When both are on, only ONE farm owns the character at a time:
---   * Deku + Roland is the default.
---   * Hair Coupons takes over only when (a) Deku + Roland is at a safe point (no Deku/Roland alive,
---     no Despair prompt waiting to spawn Roland, no gloves / OA's Grace to pick up, no quest 33 turn-in,
---     no OA's Grace left to use), (b) Hair Coupons has something to do right now (a boss to kill, the alt,
---     a coupon with Hope enabled, drops to bank, quest to claim...) and (c) One for All [Stage 4]
---     is in the slots or already equipped.
---   * Hair Coupons gives the character back as soon as it has nothing to do (waiting for bosses to spawn).
+--====== FARM COORDINATOR (Bamboo Hat Kim > Hair Coupons > Auto Dio > Deku + Roland) ======--
+-- When only one of the four toggles is on, that farm runs alone like before.
+-- When two or more are on, only ONE farm owns the character at a time. Priority: BK > HC > DIO > BF.
+--   * The owner keeps the character while it is "holding" (it cannot be interrupted):
+--       - Bamboo Hat Kim: while any Blade Lineage Swordsman / Distorted Bamboo Hat Kim is alive.
+--         It only gives the character back when none of them is spawned.
+--       - Hair Coupons: while it has anything to do (coupon, Ricardo, drops, bosses to kill, Toji...).
+--         It only gives the character back during quest 153 (killing the alt 5 times) or when there is
+--         no boss spawned to kill (quest 152 waiting for Jotaro / Choso).
+--       - Auto Dio: during a whole cycle (Dio + his drops, hat in hand). The only safe points are
+--         "no items to spawn Dio" and "Dio not spawned".
+--       - Deku + Roland: can only be interrupted BEFORE spawning Deku (Hope -> Despair phase with
+--         Stage 4 available) or AFTER OA's Grace was used (Stage 4 back). Everything in between
+--         (Deku spawning / alive, drop, OA's Grace, Roland part, quest 33) is held.
+--   * Before the character goes to Bamboo Hat Kim, Hair Coupons or Auto Dio (with Deku + Roland on), the
+--     player must have One for All [Stage 4] equipped or in the slots. Without it they wait for
+--     Deku + Roland to use OA's Grace.
 local Coord = { owner = nil, busy = {}, status = nil, lastSay = "" }
+local FARM_ORDER = { "BK", "HC", "DIO", "BF" } -- highest priority first
+local FARMS = { BK = BK, HC = HC, DIO = DIO, BF = BF }
+local FARM_LABEL = { BK = "Bamboo Hat Kim", HC = "Hair Coupons", DIO = "Auto Dio", BF = "Deku + Roland" }
 
 function Coord.say(message)
     if message ~= Coord.lastSay then
@@ -1256,19 +1299,39 @@ function Coord.say(message)
     end
 end
 
+local function farmCount()
+    local n = 0
+    for _, key in ipairs(FARM_ORDER) do
+        if FARMS[key].on then n = n + 1 end
+    end
+    return n
+end
+
 -- teleport modes follow the owner, so a farm that does not own the character never holds your position
 function Coord.sync()
-    local both = BF.on and HC.on
-    if both and not Coord.owner then Coord.owner = "BF" end
-    if not both then Coord.owner = nil end
-    TPActive.BossFarm = BF.on and (not both or Coord.owner == "BF")
-    TPActive.HairFarm = HC.on and (not both or Coord.owner == "HC")
+    local shared = farmCount() > 1
+    if not shared then
+        Coord.owner = nil
+    elseif not (Coord.owner and FARMS[Coord.owner].on) then
+        -- start with the lowest priority farm that is on: the arbitration hands the character to a
+        -- higher one right away if it has something to do
+        for i = #FARM_ORDER, 1, -1 do
+            if FARMS[FARM_ORDER[i]].on then
+                Coord.owner = FARM_ORDER[i]
+                break
+            end
+        end
+    end
+    TPActive.BambooFarm = BK.on and (not shared or Coord.owner == "BK")
+    TPActive.HairFarm = HC.on and (not shared or Coord.owner == "HC")
+    TPActive.DioFarm = DIO.on and (not shared or Coord.owner == "DIO")
+    TPActive.BossFarm = BF.on and (not shared or Coord.owner == "BF")
 end
 
 local function coordSwitch(new)
     local old = Coord.owner
     Coord.owner = new
-    if old == "BF" then BF.target = nil elseif old == "HC" then HC.target = nil end
+    if old and FARMS[old] then FARMS[old].target = nil end
     if BF.api then
         BF.api.setMoves(false)
         BF.api.removePlatform()
@@ -1277,36 +1340,70 @@ local function coordSwitch(new)
 end
 
 function Coord.mayRun(name)
-    if not (BF.on and HC.on) then
+    if farmCount() <= 1 then
         if Coord.owner then
             Coord.owner = nil
             Coord.sync()
         end
         return true
     end
-    if not Coord.owner then
-        Coord.owner = "BF"
-        Coord.sync()
-    end
+    if not (Coord.owner and FARMS[Coord.owner].on) then Coord.sync() end
 
-    if Coord.owner == "HC" then
-        if not Coord.busy.HC and not (HC.work and HC.work()) then
-            coordSwitch("BF")
-            Coord.say("Deku + Roland: waiting for Hair Coupon bosses")
-        end
-    elseif not Coord.busy.BF then
-        if BF.safe and not BF.safe() then
-            Coord.say("Deku + Roland: finishing the current cycle")
-        elseif HC.work and HC.work() then
-            if BF.api and BF.api.hasStage4() then
-                coordSwitch("HC")
-                Coord.say("Hair Coupons")
-            else
-                Coord.say("Hair Coupons paused: no OFA Stage 4 in the slots yet")
-            end
+    local owner = Coord.owner
+    if not Coord.busy[owner] then
+        -- the Roland part of Deku + Roland beats Auto Dio (but never Hair Coupons / Bamboo Hat Kim)
+        local urgentBF = BF.on and BF.urgent and BF.urgent() or false
+
+        local holding
+        if owner == "BK" then
+            holding = BK.work and BK.work()
+        elseif owner == "HC" then
+            -- only quest 153 (alt kills) or "no boss to kill" give the character back
+            holding = HC.hold and HC.hold()
+        elseif owner == "DIO" then
+            -- only "no items to spawn Dio" / "Dio not spawned" give the character back
+            holding = DIO.hold and DIO.hold()
         else
-            Coord.say("Deku + Roland: waiting for Hair Coupon bosses")
+            -- Deku + Roland: only before spawning Deku or after OA's Grace was used
+            holding = BF.hold and BF.hold()
         end
+
+        local note
+        if not holding then
+            local pick
+            local stage4 = BF.api and BF.api.hasStage4()
+            -- 1) Bamboo Hat Kim (needs One for All [Stage 4])
+            if BK.on and BK.work and BK.work() then
+                if stage4 then
+                    pick = "BK"
+                else
+                    note = "Bamboo Hat Kim paused: waiting for OFA Stage 4 (OA's Grace)"
+                end
+            end
+            -- 2) Hair Coupons (needs One for All [Stage 4])
+            if not pick and HC.on and HC.work and HC.work() then
+                if stage4 then
+                    pick = "HC"
+                else
+                    note = note or "Hair Coupons paused: no OFA Stage 4 in the slots yet"
+                end
+            end
+            -- 3) Roland phase of Deku + Roland
+            if not pick and urgentBF then pick = "BF" end
+            -- 4) Auto Dio (with Deku + Roland on it also needs One for All [Stage 4])
+            if not pick and DIO.on and DIO.work and DIO.work() then
+                if not BF.on or stage4 then
+                    pick = "DIO"
+                else
+                    note = note or "Auto Dio paused: no OFA Stage 4 in the slots yet"
+                end
+            end
+            -- 5) Deku + Roland is the fallback
+            if not pick and BF.on then pick = "BF" end
+            if pick and pick ~= owner then coordSwitch(pick) end
+        end
+
+        Coord.say(FARM_LABEL[Coord.owner] .. (holding and "" or " (waiting)") .. (note and (" | " .. note) or ""))
     end
     return Coord.owner == name
 end
@@ -1321,7 +1418,16 @@ end
 
 local TPModes = {
     {
-        key = "HairFarm",
+        key = "BambooFarm", soft = true,
+        getTarget = function()
+            local t = BK.target
+            return (t and aliveModel(t)) and t or nil, true
+        end,
+        position = function() return "Up" end,
+        distance = function() return BK.distance end,
+    },
+    {
+        key = "HairFarm", soft = true,
         getTarget = function()
             local t = HC.target
             return (t and aliveModel(t)) and t or nil, true
@@ -1330,7 +1436,16 @@ local TPModes = {
         distance = function() return HC.distance end,
     },
     {
-        key = "JobFarm",
+        key = "DioFarm", soft = true,
+        getTarget = function()
+            local t = DIO.target
+            return (t and t.Parent and t:FindFirstChild("HumanoidRootPart")) and t or nil, true
+        end,
+        position = function() return "Up" end,
+        distance = function() return DIO.distance end,
+    },
+    {
+        key = "JobFarm", soft = true,
         getTarget = function()
             local t = JB.target
             return (t and aliveModel(t)) and t or nil, true
@@ -1339,7 +1454,7 @@ local TPModes = {
         distance = function() return JB.distance end,
     },
     {
-        key = "SwordFarm",
+        key = "SwordFarm", soft = true,
         getTarget = function()
             local t = HS.target
             return (t and aliveModel(t)) and t or nil, true
@@ -1348,7 +1463,7 @@ local TPModes = {
         distance = function() return HS.distance end,
     },
     {
-        key = "BossFarm",
+        key = "BossFarm", soft = true,
         getTarget = function()
             local t = BF.target
             return (t and aliveModel(t)) and t or nil, true -- true: keep the position even without a target
@@ -1388,20 +1503,26 @@ local TPModes = {
             local t = getLivingNPC(selectedLivingNPC)
             return aliveModel(t) and t or nil
         end,
-        position = function() return _G.TeleportPosition or "Back" end,
-        distance = function() return livingTPDistance end,
+        position = function() return _G.TeleportPosition or "Up" end,
+        distance = presetDistance,
     },
 }
 
 RunService.Heartbeat:Connect(function()
-    local chosen, target
+    -- "soft" modes (farms) keep your position only while nothing below them has a target, so an idle
+    -- farm never blocks the presets. PlayerKill is the only hard hold.
+    local chosen, target, holder
     for _, m in ipairs(TPModes) do
         if TPActive[m.key] then
             local t, hold = m.getTarget()
             if t then chosen, target = m, t break end
-            if hold then chosen = m break end
+            if hold then
+                if not m.soft then holder = m break end
+                holder = holder or m
+            end
         end
     end
+    if not chosen then chosen = holder end
 
     TP.hasTarget = chosen ~= nil
     TP.mode = chosen and chosen.key or nil
@@ -1509,32 +1630,21 @@ TabBosses:CreateText({
 TabBosses:CreateDropdown({
     name = "Position",
     description = "Where you stand relative to the target",
-    flag = "TPPosition",
+    flag = "TPPositionV2",
     options = positionOptions,
-    value = "Back",
-    callback = function(option) _G.TeleportPosition = singleValue(option) or "Back" end,
+    value = "Up",
+    callback = function(option) _G.TeleportPosition = singleValue(option) or "Up" end,
 })
 
 TabBosses:CreateSlider({
-    name = "Preset Distance",
-    description = "Distance used by Bosses / Hollows / Curses / Others",
-    flag = "PresetDistance",
+    name = "Teleport Distance",
+    description = "Distance used by Bosses / Hollows / Curses / Others, Living and Teleport Once",
+    flag = "TPDistanceV2",
     range = { 0.1, 20 },
     increment = 0.1,
     suffix = " studs",
     value = presetTPDistance,
     callback = function(v) presetTPDistance = v end,
-})
-
-TabBosses:CreateSlider({
-    name = "Living Distance",
-    description = "Distance used by Living (Loop)",
-    flag = "TeleportDistance",
-    range = { 0.1, 20 },
-    increment = 0.1,
-    suffix = " studs",
-    value = livingTPDistance,
-    callback = function(v) livingTPDistance = v end,
 })
 
 --// ---------------------------------------------------------------
@@ -1568,6 +1678,24 @@ makeTPPreset("Bosses", BOSSES_NPCS, 1)
 makeTPPreset("Hollows", HOLLOWS_NPCS, 2)
 makeTPPreset("Curses", CURSE_NPCS, 3)
 makeTPPreset("Others", OTHERS_NPCS, 4)
+
+local presetStatus = TabBosses:CreateText({ name = "Preset Status", text = "-" })
+setLoop("PresetStatus", true, function()
+    local parts = {}
+    for _, label in ipairs({ "Bosses", "Hollows", "Curses", "Others" }) do
+        local info
+        if not TPActive[label] then
+            info = "off"
+        elseif #(presetSelected[label] or {}) == 0 then
+            info = "nothing selected"
+        else
+            local t = firstSelected(label)
+            info = t and t.Name or "none alive"
+        end
+        table.insert(parts, label .. ": " .. info)
+    end
+    presetStatus:Set("Controlling: " .. tostring(TP.mode or "none") .. " | " .. table.concat(parts, " | "))
+end, 0.5)
 
 --// ---------------------------------------------------------------
 --//  LIVING NPC (priority 5)
@@ -1603,9 +1731,7 @@ setLoop("LivingStatus", true, function()
     if not selectedLivingNPC then livingStatus:Set("No NPC selected") return end
     local target = getLivingNPC(selectedLivingNPC)
     if not target then
-        livingStatus:Set("Not found in Living, refresh the list")
-    elseif not aliveModel(target) then
-        livingStatus:Set("Target is dead or has no HumanoidRootPart")
+        livingStatus:Set("Waiting: no alive " .. tostring(selectedLivingNPC) .. " in Living (dead or not spawned)")
     elseif TP.mode ~= "Living" then
         livingStatus:Set("Blocked by a higher priority mode: " .. tostring(TP.mode))
     else
@@ -1626,8 +1752,8 @@ TabBosses:CreateButton({
         applyNoclip(char, cache)
         hrp.AssemblyLinearVelocity = Vector3.zero
 
-        local dist = ({ Back = 7.5, Front = 3, Up = 6.9, Down = 6.7 })[_G.TeleportPosition] or 7.5
-        hrp.CFrame = CFrame.new(targetHRP.Position + calcOffset(targetHRP, _G.TeleportPosition, dist), targetHRP.Position)
+        local position = _G.TeleportPosition or "Up"
+        hrp.CFrame = CFrame.new(targetHRP.Position + calcOffset(targetHRP, position, presetTPDistance), targetHRP.Position)
 
         task.delay(0.15, function()
             if char and char.Parent then restoreCollision(cache) end
@@ -2246,7 +2372,7 @@ TabLP:CreateButton({
                 "https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"
             )).data
         end)
-        if not okReq then return warn("[Fpoon] Server hop failed:", servers) end
+        if not okReq then return warn("[CCC] Server hop failed:", servers) end
         for _, v in ipairs(servers) do
             if v.playing < v.maxPlayers and v.id ~= game.JobId then
                 TeleportService:TeleportToPlaceInstance(game.PlaceId, v.id)
@@ -2295,7 +2421,7 @@ TabMisc:CreateSection({ name = "External Scripts" })
 
 local function loadExternal(url)
     local okLoad, err = pcall(function() loadstring(game:HttpGet(url))() end)
-    if not okLoad then warn("[Fpoon] External script failed:", err) end
+    if not okLoad then warn("[CCC] External script failed:", err) end
 end
 
 TabMisc:CreateButton({
@@ -2325,7 +2451,7 @@ do
         callback = function()
             renderOn = not renderOn
             local okRender, err = pcall(function() RunService:Set3dRenderingEnabled(renderOn) end)
-            if not okRender then warn("[Fpoon] Could not change 3D rendering:", err) end
+            if not okRender then warn("[CCC] Could not change 3D rendering:", err) end
         end,
     })
 end
@@ -2373,6 +2499,33 @@ TabEvent:CreateButton({
     callback = function()
         local shop = LP.PlayerGui:FindFirstChild("HalloweenShop")
         if shop then shop.Enabled = not shop.Enabled end
+    end,
+})
+
+-- Auto Mastery: UpgradeMas gives mastery once Data.Exp reaches 30725,
+-- Breakthrough is fired when Data.Mastery is exactly 15.
+TabEvent:CreateToggle({
+    name = "Auto Mastery",
+    description = "UpgradeMas when Exp >= 30725, Breakthrough when Mastery = 15",
+    flag = "AutoMastery",
+    callback = function(state)
+        setLoop("AutoMastery", state, function()
+            local data = LP:FindFirstChild("Data")
+            local exp = data and data:FindFirstChild("Exp")
+            local mastery = data and data:FindFirstChild("Mastery")
+            if not (exp and mastery) then return end
+
+            local expValue = tonumber(exp.Value) or 0
+            local masteryValue = tonumber(mastery.Value) or 0
+
+            if masteryValue == 15 then
+                fireRemote({ "Shared", "Network", "GlobalUsedRemotes", "Breakthrough" })
+                task.wait(1.5)
+            elseif expValue >= 30725 then
+                fireRemote({ "Shared", "Network", "GlobalUsedRemotes", "UpgradeMas" })
+                task.wait(1)
+            end
+        end, 0.5)
     end,
 })
 
@@ -2462,6 +2615,7 @@ local function buildBossFarm()
     local sawDeku, sawRoland, pendingTurnIn, pickedGrace, movesOn = false, false, false, false, false
     local dropUntil, lastLog = 0, ""
     local spawnWait = 0 -- a boss was just spawned: it may take a few seconds to show up in Living
+    local rolandWait = 0 -- Despair was just used: Roland may take a few seconds to show up in Living
     local statusText, infoText
 
     local function clean(s) return (tostring(s):lower():gsub("[^%w]", "")) end
@@ -2603,13 +2757,22 @@ local function buildBossFarm()
         return false
     end
 
+    local questRetryAt = 0 -- if accepting fails, wait a bit before the coordinator asks again
+
     local function ensureQuest()
         if hasQuest() then return true end
         log("Accepting quest 33")
         fireRemote({ "Shared", "Network", "QuestRemotes", "AcceptQuest" }, 33)
         local started = os.clock()
         while not hasQuest() and os.clock() - started < 3 do task.wait(0.2) end
+        if not hasQuest() then questRetryAt = os.clock() + 10 end
         return hasQuest()
+    end
+
+    -- Used by the coordinator: Deku + Roland has no quest 33 and must get a turn to accept it
+    -- before anyone else takes the character.
+    BF.needQuest = function()
+        return not hasQuest() and os.clock() >= questRetryAt
     end
 
     local function turnInQuest()
@@ -2722,16 +2885,14 @@ local function buildBossFarm()
         if BF.on and hum then hum.Health = 0 end -- same method as KillAura
     end
 
-    -- Used by the coordinator: true only when Deku + Roland is NOT in the middle of a cycle.
-    -- A cycle is: Deku/Roland alive, Despair enabled (Roland can be spawned), Roland dead but the quest 33
-    -- is not claimed yet, gloves / OA's Grace on the floor (or about to drop), OA's Grace still to be used.
+    -- (legacy) true only when Deku + Roland is NOT in the middle of a cycle.
     BF.safe = function()
         local _, hrp, humanoid = getChar()
         if not hrp or not humanoid or humanoid.Health <= 0 then return true end
 
         if findBoss("Roland") or findBoss("Deku") then return false end
         if sawRoland or sawDeku or pendingTurnIn then return false end
-        if os.clock() < dropUntil or os.clock() < spawnWait then return false end
+        if os.clock() < dropUntil or os.clock() < spawnWait or os.clock() < rolandWait then return false end
         if findDrop("Item", "Gloves") or findDrop("Item2", "OA's Grace") then return false end
         if isStage3(currentStand()) and (pickedGrace or hasGrace()) then return false end
 
@@ -2741,6 +2902,45 @@ local function buildBossFarm()
         local despair = spawnPart and spawnPart:FindFirstChild("ProximityPromptB")
         if despair and despair.Enabled then return false end -- Roland can be spawned: finish him first
         return true
+    end
+
+    -- Used by the coordinator: the Roland part of the cycle. Roland is alive, Hope turned into Despair
+    -- (Roland can be spawned or was just spawned), his gloves are on the floor or quest 33 is waiting
+    -- to be claimed. Spawn him, kill him, pick up the drop and claim the quest.
+    BF.urgent = function()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then return false end
+
+        if findBoss("Roland") or sawRoland or pendingTurnIn then return true end
+        if findDrop("Item", "Gloves") then return true end
+        if os.clock() < rolandWait then return true end
+
+        local spawnPart = workspace:FindFirstChild("Map")
+        spawnPart = spawnPart and spawnPart:FindFirstChild("RuinedCity")
+        spawnPart = spawnPart and spawnPart:FindFirstChild("Spawn")
+        local despair = spawnPart and spawnPart:FindFirstChild("ProximityPromptB")
+        return despair ~= nil and despair.Enabled
+    end
+
+    -- Used by the coordinator: Deku + Roland can only be interrupted BEFORE spawning Deku (Hope -> Despair
+    -- phase with Stage 4 equipped) or AFTER the OA's Grace was used (Stage 4 back). Everything in between
+    -- (Deku spawning / alive, waiting for the drop, picking up OA's Grace, using it, Roland part, quest 33) holds.
+    BF.hold = function()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then return false end
+
+        if BF.needQuest() then return true end
+        if BF.urgent() then return true end
+
+        -- Deku cycle: spawning, alive, waiting for the drop
+        if findBoss("Deku") or sawDeku then return true end
+        if os.clock() < spawnWait or os.clock() < dropUntil then return true end
+
+        -- OA's Grace on the floor, or in hand while the stand is still Stage 3
+        if findDrop("Item2", "OA's Grace") then return true end
+        if isStage3(currentStand()) and (pickedGrace or hasGrace()) then return true end
+
+        return false
     end
 
     local function step()
@@ -2769,6 +2969,7 @@ local function buildBossFarm()
         if roland then
             log("Fighting Roland")
             sawRoland = true
+            rolandWait = 0
             BF.target, BF.distance = roland, 7
             setMoves(true)
             return
@@ -2792,6 +2993,9 @@ local function buildBossFarm()
             turnInQuest()
             return
         end
+
+        -- quest 33 is accepted as soon as Deku + Roland has the character (not only right before spawning)
+        if not hasQuest() and os.clock() >= questRetryAt then ensureQuest() end
 
         -- 3) Deku and OA's Grace
         local deku = findBoss("Deku")
@@ -2837,6 +3041,7 @@ local function buildBossFarm()
         task.wait(0.25)
         firePrompt(prompt)
         spawnWait = os.clock() + 6
+        if prompt == despair then rolandWait = os.clock() + 8 end -- Roland is coming: nobody takes the character
         task.wait(1.5)
     end
 
@@ -2846,7 +3051,7 @@ local function buildBossFarm()
         callback = function(state)
             BF.on, BF.target = state, nil
             sawDeku, sawRoland, pendingTurnIn, dropUntil, lastLog = false, false, false, 0, ""
-            spawnWait = 0
+            spawnWait, rolandWait = 0, 0
             setMoves(false)
             if not state then removePlatform() end
             Coord.sync()
@@ -2881,7 +3086,7 @@ local function buildBossFarm()
         callback = function() equip(isNursefather, "Black Silence Nursefather") end,
     })
 
-    -- helpers shared with the Hair Coupons farm
+    -- helpers shared with the Hair Coupons / Auto Dio / Bamboo Hat Kim farms
     BF.api = {
         clean = clean, currentStand = currentStand, isNurse = isNursefather, equip = equip,
         findBoss = findBoss, pickup = pickup, firePrompt = firePrompt, setMoves = setMoves,
@@ -3089,8 +3294,11 @@ local function buildHairFarm()
     local claimedA, ricardoSeen, dropUntil = false, false, 0
     local couponPending, ricardoWaitUntil = false, 0
     local tojiTries, tojiBackoff = 0, 0 -- Toji spawn failsafe (e.g. no Tokens left)
+    local hopeWaitSince = nil -- coupon in hand but Hope disabled: avoids being stuck forever
+    local questRetryAt = 0 -- accepting a quest failed: wait before asking again so Deku + Roland is not interrupted
     local WANTED = { bigbrothersglasses = true, bookofthevengeance = true }
     local BLADE = { tiantuistarsblade = true }
+    local HAT = { kujoshat = true } -- Kujo's Hat: Jotaro's drop, used by Auto Dio
 
     local function log(message)
         if message ~= lastLog then
@@ -3568,28 +3776,45 @@ local function buildHairFarm()
         task.wait(1.5)
     end
 
-    -- Used by the coordinator (no side effects): does Hair Coupons have something to do RIGHT NOW?
-    -- When this is false the farm is only waiting for bosses to spawn, so Deku + Roland can run.
-    HC.work = function()
+    -- Used by the coordinator (no side effects).
+    -- yield153 = false -> "does Hair Coupons have something to do RIGHT NOW?" (picks the farm)
+    -- yield153 = true  -> "can it NOT be interrupted?" (HC.hold). Then the quest 153 phase (killing the alt
+    --                     5 times) can be interrupted by Bamboo Hat Kim, and so can the quest 152 phase
+    --                     where there is no boss spawned to kill. Claims, coupon, Ricardo, drops, Toji
+    --                     and the bosses alive are never interrupted.
+    local function hcWork(yield153)
         local _, hrp, humanoid = getChar()
         if not hrp or not humanoid or humanoid.Health <= 0 then return false end
 
         -- drops to bank / Ricardo and his drops
         if findTool(function(k) return WANTED[k] end) or findDrop(WANTED, { "Item", "Item2" }) then return true end
+        -- Auto Dio is on: Jotaro (killed here) may have dropped the Kujo's Hat, pick it up before it despawns
+        if DIO.on and findDrop(HAT, { "Item", "Item2" }) then return true end
         if API.findBoss("Ricardo") or ricardoSeen or couponPending then return true end
         if os.clock() < dropUntil or os.clock() < ricardoWaitUntil then return true end
 
-        -- coupon in hand: only useful while Hope is enabled
-        if findTool(function(k) return k == "haircoupon" end) then return hopeEnabled() end
+        -- coupon in hand: keeps the character until Hope is available
+        -- (only gives up if Hope stays disabled for 20s, so it never gets stuck)
+        if findTool(function(k) return k == "haircoupon" end) then
+            if hopeEnabled() then
+                hopeWaitSince = nil
+                return true
+            end
+            hopeWaitSince = hopeWaitSince or os.clock()
+            return os.clock() - hopeWaitSince < 20
+        end
+        hopeWaitSince = nil
 
         local quest153, quest152 = getQuest(153), getQuest(152)
+
+        -- quest 153 (kill the alt 5x)
         if quest153 then
-            if stageValue(quest153, 1) >= 5 then return true end -- claim
-            local plr = altName and findPlayerByName(altName)
-            local char = plr and getPlayerCharacter(plr)
-            return char ~= nil and aliveModel(char)
+            if stageValue(quest153, 1) >= 5 then return true end -- claim: never interrupted
+            if yield153 then return false end -- killing the alt can be interrupted by Bamboo Hat Kim
+            return altName ~= nil and altName ~= "" -- no alt selected: nothing to do
         end
 
+        -- quest 152 (Jotaro, Choso, Toji)
         if quest152 then
             local jotaro, choso, toji = stageValue(quest152, 3), stageValue(quest152, 1), stageValue(quest152, 2)
             if jotaro >= 1 and choso >= 1 and toji >= 1 then return true end -- claim
@@ -3598,14 +3823,17 @@ local function buildHairFarm()
             if toji < 1 then
                 if findPresent("Lei Heng") or findPresent("The Capo") or API.findBoss("Toji") then return true end
                 if findDrop(BLADE, { "Item2" }) then return true end
-                -- Toji can be spawned at any time (Tokens)
+                -- Toji is spawned manually (Tokens), so there is always something to do
                 return os.clock() >= tojiBackoff and getBriefcase() ~= nil
             end
-            return false -- waiting for Jotaro / Choso to spawn
+            return false -- only Jotaro / Choso left to spawn: no boss to kill, others can run
         end
 
-        return true -- no quest yet: accept one
+        return os.clock() >= questRetryAt -- no quest yet: accept one (retries are spaced out if it fails)
     end
+
+    HC.work = function() return hcWork(false) end
+    HC.hold = function() return hcWork(true) end
 
     -- Hope is kept for the coupon only when Hair Coupons can really run (Stage 4 available)
     HC.wantsHope = function()
@@ -3630,6 +3858,14 @@ local function buildHairFarm()
             idle()
             log("Picking up " .. drop.Name)
             API.pickup(drop)
+            return
+        end
+        -- Kujo's Hat stays in the inventory: Auto Dio uses it later
+        local hat = DIO.on and findDrop(HAT, { "Item", "Item2" })
+        if hat then
+            idle()
+            log("Picking up " .. hat.Name .. " for Auto Dio")
+            API.pickup(hat)
             return
         end
 
@@ -3667,23 +3903,30 @@ local function buildHairFarm()
         if quest152 then questA(quest152) return end
 
         infoText:Set("No quest yet")
+        if os.clock() < questRetryAt then
+            log("Waiting before accepting a quest again")
+            return
+        end
+        local id = 152
         if claimedA then
             claimedA = false
-            acceptQuest(153) -- 152 was claimed and 153 did not start by itself
-        else
-            acceptQuest(152)
+            id = 153 -- 152 was claimed and 153 did not start by itself
         end
+        acceptQuest(id)
+        if not getQuest(id) then questRetryAt = os.clock() + 20 end
     end
 
     toggle = TabEvent:CreateToggle({
         name = "MY HAIR COUPOOONS!!!",
-        description = "Quest 152, quest 153, then Ricardo. Uses Tokens for Toji. Works together with Deku + Roland.",
+        description = "Quest 152, quest 153, then Ricardo. Uses Tokens for Toji. Works together with Bamboo Hat Kim, Auto Dio and Deku + Roland.",
         forgetState = true, -- not saved: it spends Tokens
         callback = function(state)
             HC.on, HC.target, lastLog = state, nil, ""
             claimedA, ricardoSeen, dropUntil, nextEquip = false, false, 0, 0
             couponPending, ricardoWaitUntil = false, 0
             tojiTries, tojiBackoff = 0, 0
+            hopeWaitSince = nil
+            questRetryAt = 0
             API.setMoves(false)
             if not state then API.removePlatform() end
             Coord.sync()
@@ -3737,9 +3980,413 @@ local function buildHairFarm()
 
     statusText = TabEvent:CreateText({ name = "Hair Coupons Status", text = "Stopped" })
     infoText = TabEvent:CreateText({ name = "Hair Coupons Quest", text = "-" })
-    Coord.status = TabEvent:CreateText({ name = "Deku/Roland + Hair Coupons", text = "-" })
+    Coord.status = TabEvent:CreateText({ name = "Farm Coordinator (BK > HC > Dio > Deku)", text = "-" })
 end
 buildHairFarm()
+
+TabEvent:CreateSection({ name = "Auto Dio" })
+
+local function buildDioFarm()
+    local API = BF.api
+    local clean = API.clean
+    local statusText, infoText
+    local lastLog, nextEquip, nextSign = "", 0, 0
+    local sawJotaro, sawDio = false, false
+    local dropUntil, spawnWait = 0, 0
+    local hatStuckSince = nil -- hat in hand but the Depth prompt cannot be used: do not hold the character forever
+    local HAT = { kujoshat = true }
+    local DIO_DROPS = { diosbone = true, diosdiary = true }
+
+    local function log(message)
+        if message ~= lastLog then
+            lastLog = message
+            print("[Auto Dio] " .. message)
+            if statusText then statusText:Set(message) end
+        end
+    end
+
+    local function isStopSign(name) return clean(name) == "stopsign" end
+
+    -- items -----------------------------------------------------------------
+    local function findTool(matches)
+        local backpack = LP:FindFirstChild("Backpack")
+        local places = {}
+        if backpack then table.insert(places, backpack) end
+        if LP.Character then table.insert(places, LP.Character) end
+        for _, place in ipairs(places) do
+            for _, tool in ipairs(place:GetChildren()) do
+                if tool:IsA("Tool") and matches(clean(tool.Name)) then return tool end
+            end
+        end
+    end
+
+    -- dropped items keep their real name in a value (ItemDrop.ItemName)
+    local function dropName(item)
+        local value = item:FindFirstChild("ItemName", true)
+        if value and value:IsA("ValueBase") then return clean(value.Value) end
+        return clean(item.Name)
+    end
+
+    local function findDrop(names, folderNames)
+        for _, folderName in ipairs(folderNames) do
+            local folder = workspace:FindFirstChild(folderName)
+            for _, item in ipairs(folder and folder:GetChildren() or {}) do
+                if names[clean(item.Name)] or names[dropName(item)] then return item end
+            end
+        end
+    end
+
+    -- a boss counts while its model is in Living, even with Health 0 (Dio is kept at 0)
+    local function findPresent(name)
+        local living = getLiving()
+        local model = living and living:FindFirstChild(name)
+        if model and not Players:GetPlayerFromCharacter(model) then return model end
+    end
+
+    -- stand / fighting --------------------------------------------------------
+    local function ensureNurse()
+        if API.isNurse(API.currentStand()) then return true end
+        if os.clock() < nextEquip then return false end
+        log("Switching to Index Nursefather")
+        if API.equip(API.isNurse, "Index Nursefather") then return true end
+        nextEquip = os.clock() + 5
+        log("Could not switch to Index Nursefather, check your slots")
+        return false
+    end
+
+    local function ensureStopSign()
+        if isStopSign(API.currentStand()) then return true end
+        if os.clock() < nextSign then return false end
+        log("Switching to Stop Sign")
+        if API.equip(isStopSign, "Stop Sign") then return true end
+        nextSign = os.clock() + 5
+        log("Could not switch to Stop Sign, check your slots")
+        return false
+    end
+
+    local function idle()
+        DIO.target = nil
+        API.setMoves(false)
+    end
+
+    -- Jotaro: 7 studs above the target, attacking with the Auto Moves tab settings (Index Nursefather)
+    local function fight(target)
+        if not ensureNurse() then API.setMoves(false) return end
+        API.removePlatform()
+        DIO.target, DIO.distance = target, 7
+        API.setMoves(true)
+    end
+
+    -- Dio: normal Stop Sign + kill aura method, his Health is kept at 0 the whole time and the
+    -- teleport only stops when he is gone from Living (or after 90s, so it can never get stuck)
+    local function killDio(dio)
+        log("Killing Dio (Stop Sign, Health = 0)")
+        sawDio = true
+        spawnWait = 0
+        API.setMoves(false)
+        API.removePlatform()
+        DIO.target, DIO.distance = dio, 7
+        ensureStopSign()
+
+        local started = os.clock()
+        while DIO.on and dio.Parent and dio.Parent == getLiving() and os.clock() - started < 90 do
+            local _, hrp, humanoid = getChar()
+            if not hrp or not humanoid or humanoid.Health <= 0 then break end
+            local hum = dio:FindFirstChildOfClass("Humanoid")
+            if hum then pcall(function() hum.Health = 0 end) end
+            task.wait(0.1)
+        end
+        DIO.target = nil
+    end
+
+    -- Depth spawn (workspace.Map.Depth.Spawn has the ProximityPrompt that spawns Dio) ----------
+    local function getDepthPrompt()
+        local map = workspace:FindFirstChild("Map")
+        local depth = map and map:FindFirstChild("Depth")
+        local spawn = depth and depth:FindFirstChild("Spawn")
+        if not spawn then return nil end
+        local prompt = spawn:FindFirstChildWhichIsA("ProximityPrompt", true)
+        local part = spawn:IsA("BasePart") and spawn or spawn:FindFirstChildWhichIsA("BasePart", true)
+        return prompt, part
+    end
+
+    -- Kujo's Hat in hand + interact with the Depth spawn = Dio
+    local function useHat(hat)
+        local prompt, part = getDepthPrompt()
+        if not (prompt and part) then log("Depth spawn not loaded, go to the Depth") return false end
+        prompt.HoldDuration = 0
+        prompt.RequiresLineOfSight = false
+        if not prompt.Enabled then log("Depth prompt is not enabled") return false end
+
+        ensureStopSign() -- already on the stand that kills Dio when he shows up
+        idle()
+
+        local _, hrp, humanoid = getChar()
+        if not (hrp and humanoid) then return false end
+        humanoid:EquipTool(hat)
+        log("Using Kujo's Hat on the Depth spawn")
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.CFrame = part.CFrame + Vector3.new(0, 3, 0)
+        task.wait(0.3)
+        API.firePrompt(prompt)
+        spawnWait = os.clock() + 8 -- Dio may take a few seconds to show up in Living
+        task.wait(1.5)
+        return true
+    end
+
+    -- Used by the coordinator (no side effects): Auto Dio is in the middle of a cycle and cannot be interrupted.
+    -- It only pauses when it has no items to spawn Dio (no hat in hand) and Dio is not spawned.
+    -- Bamboo Hat Kim / Hair Coupons / Deku + Roland can only take the character there.
+    DIO.hold = function()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then return false end
+
+        if findPresent("Dio") or sawDio or sawJotaro then return true end
+        if os.clock() < dropUntil or os.clock() < spawnWait then return true end
+        if findDrop(DIO_DROPS, { "Item", "Item2" }) or findDrop(HAT, { "Item", "Item2" }) then return true end
+        return false
+    end
+
+    -- Used by the coordinator (no side effects): does Auto Dio have something to do RIGHT NOW?
+    -- It is only "not working" while it waits for Jotaro Kujo to spawn (others can run then).
+    DIO.work = function()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then return false end
+        if DIO.hold() then return true end
+
+        if findTool(function(k) return HAT[k] end) then
+            local prompt = getDepthPrompt()
+            if prompt and prompt.Enabled then
+                hatStuckSince = nil
+                return true
+            end
+            hatStuckSince = hatStuckSince or os.clock()
+            return os.clock() - hatStuckSince < 20
+        end
+        hatStuckSince = nil
+
+        -- with Hair Coupons on, Jotaro belongs to it: Auto Dio starts from the Kujo's Hat drop.
+        -- Without Hair Coupons (only Deku + Roland and Auto Dio) Auto Dio kills Jotaro itself.
+        if not HC.on and API.findBoss("Jotaro Kujo") then return true end
+        return false
+    end
+
+    local function step()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then
+            idle()
+            return
+        end
+
+        local depthPrompt = getDepthPrompt()
+        if depthPrompt then depthPrompt.HoldDuration = 0 end -- instant
+
+        local dio = findPresent("Dio")
+        local jotaro = (not HC.on) and API.findBoss("Jotaro Kujo") or nil
+        local hat = findTool(function(k) return HAT[k] end)
+
+        infoText:Set("Kujo's Hat: " .. (hat and "in the inventory" or "no")
+            .. " | Dio: " .. (dio and "in Living" or "no")
+            .. " | Jotaro: " .. (HC.on and "left to Hair Coupons" or (jotaro and "alive" or "no")))
+
+        -- 1) Dio in Living: Stop Sign + Health = 0 until he disappears
+        if dio then
+            killDio(dio)
+            return
+        end
+        if sawDio then
+            sawDio = false
+            dropUntil = os.clock() + 8
+        end
+        if sawJotaro and not jotaro then
+            sawJotaro = false
+            dropUntil = os.clock() + 8
+        end
+
+        -- 2) drops on the floor: Dio's Bone / Dio's Diary and the Kujo's Hat
+        local drop = findDrop(DIO_DROPS, { "Item", "Item2" }) or findDrop(HAT, { "Item", "Item2" })
+        if drop then
+            idle()
+            log("Picking up " .. drop.Name)
+            API.pickup(drop)
+            return
+        end
+
+        -- 3) the prompt was just used: wait for Dio to appear
+        if os.clock() < spawnWait then
+            idle()
+            log("Waiting for Dio to spawn")
+            return
+        end
+
+        -- 4) Kujo's Hat in hand: interact with the Depth spawn
+        if hat and useHat(hat) then return end
+
+        -- 5) give the drops a few seconds to appear
+        if os.clock() < dropUntil then
+            idle()
+            log("Waiting for the drops")
+            return
+        end
+
+        -- 6) Jotaro Kujo (only when Hair Coupons is off, otherwise Hair Coupons kills him)
+        if jotaro then
+            sawJotaro = true
+            log("Killing Jotaro Kujo")
+            fight(jotaro)
+            return
+        end
+
+        idle()
+        log(HC.on and "Waiting for the Kujo's Hat (Jotaro is killed by Hair Coupons)" or "Waiting for Jotaro Kujo to spawn")
+    end
+
+    TabEvent:CreateToggle({
+        name = "Auto Dio (Jotaro > Kujo's Hat > Dio)",
+        description = "Kills Jotaro Kujo, uses Kujo's Hat on the Depth spawn, kills Dio (Stop Sign, Health 0) and picks up his drops. Priority: Bamboo Hat Kim > Hair Coupons > Auto Dio > Deku + Roland.",
+        flag = "AutoDio",
+        callback = function(state)
+            DIO.on, DIO.target, lastLog = state, nil, ""
+            sawJotaro, sawDio, dropUntil, spawnWait, nextEquip, nextSign = false, false, 0, 0, 0, 0
+            hatStuckSince = nil
+            API.setMoves(false)
+            Coord.sync()
+            setLoop("DioFarm", state, function()
+                local okStep, err = Coord.run("DIO", step)
+                if okStep == false then log("Error: " .. tostring(err)) end
+            end, 0.3)
+            if not state and statusText then statusText:Set("Stopped") end
+        end,
+    })
+
+    statusText = TabEvent:CreateText({ name = "Auto Dio Status", text = "Stopped" })
+    infoText = TabEvent:CreateText({ name = "Auto Dio Info", text = "-" })
+end
+buildDioFarm()
+
+TabEvent:CreateSection({ name = "Bamboo Hat Kim" })
+
+local function buildBambooFarm()
+    local API = BF.api
+    local SWORDSMAN, KIM = "Blade Lineage Swordsman", "Distorted Bamboo Hat Kim"
+    local statusText, infoText
+    local lastLog, nextEquip = "", 0
+
+    local function log(message)
+        if message ~= lastLog then
+            lastLog = message
+            print("[Bamboo Hat Kim] " .. message)
+            if statusText then statusText:Set(message) end
+        end
+    end
+
+    -- nearest alive model with that name in Living (the respawned ones are new objects, so it is
+    -- always resolved by name), and how many of them are alive
+    local function findAlive(name)
+        local living = getLiving()
+        if not living then return nil, 0 end
+        local _, myHRP = getChar()
+        local best, bestDist, count = nil, nil, 0
+        for _, m in ipairs(living:GetChildren()) do
+            if m.Name == name and m:IsA("Model") and not Players:GetPlayerFromCharacter(m) and aliveModel(m) then
+                count = count + 1
+                local root = m:FindFirstChild("HumanoidRootPart")
+                local dist = (myHRP and root) and (root.Position - myHRP.Position).Magnitude or 0
+                if not bestDist or dist < bestDist then best, bestDist = m, dist end
+            end
+        end
+        return best, count
+    end
+
+    -- priority: Blade Lineage Swordsman first (while any is alive Kim cannot be damaged), then Kim
+    local function pickTarget()
+        local sword, count = findAlive(SWORDSMAN)
+        if sword then return sword, SWORDSMAN, count end
+        local kim = findAlive(KIM)
+        if kim then return kim, KIM, 0 end
+        return nil, nil, 0
+    end
+
+    -- Used by the coordinator (no side effects): is there any of them spawned RIGHT NOW?
+    -- Bamboo Hat Kim never pauses while there is one. It only gives the character back when none exist.
+    BK.work = function()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then return false end
+        return (pickTarget()) ~= nil
+    end
+
+    local function ensureNurse()
+        if API.isNurse(API.currentStand()) then return true end
+        if os.clock() < nextEquip then return false end
+        log("Switching to Index Nursefather")
+        if API.equip(API.isNurse, "Index Nursefather") then return true end
+        nextEquip = os.clock() + 5
+        log("Could not switch to Index Nursefather, check your slots")
+        return false
+    end
+
+    local function idle()
+        BK.target = nil
+        API.setMoves(false)
+    end
+
+    local function step()
+        local _, hrp, humanoid = getChar()
+        if not hrp or not humanoid or humanoid.Health <= 0 then
+            idle()
+            return
+        end
+
+        local target, kind, swordCount = pickTarget()
+        local _, kimCount = findAlive(KIM)
+        infoText:Set("Blade Lineage Swordsman: " .. swordCount
+            .. " | Distorted Bamboo Hat Kim: " .. kimCount
+            .. " | Stand: " .. API.currentStand())
+
+        if not target then
+            idle()
+            log("Waiting for Blade Lineage Swordsman / Distorted Bamboo Hat Kim to spawn")
+            return
+        end
+
+        -- always on the Index Nursefather for this farm
+        if not ensureNurse() then
+            API.setMoves(false)
+            return
+        end
+
+        API.removePlatform()
+        BK.target, BK.distance = target, 7
+        API.setMoves(true) -- uses the Auto Moves tab settings
+        if kind == SWORDSMAN then
+            log("Killing Blade Lineage Swordsman (" .. swordCount .. " alive)")
+        else
+            log("Killing Distorted Bamboo Hat Kim")
+        end
+    end
+
+    TabEvent:CreateToggle({
+        name = "Auto Bamboo Hat Kim",
+        description = "Kills Blade Lineage Swordsman first, then Distorted Bamboo Hat Kim (Index Nursefather + Auto Moves settings). Priority: Bamboo Hat Kim > Hair Coupons > Auto Dio > Deku + Roland. Needs OFA Stage 4 in the slots when other farms are on.",
+        flag = "AutoBambooKim",
+        callback = function(state)
+            BK.on, BK.target, lastLog = state, nil, ""
+            nextEquip = 0
+            API.setMoves(false)
+            if not state then API.removePlatform() end
+            Coord.sync()
+            setLoop("BambooFarm", state, function()
+                local okStep, err = Coord.run("BK", step)
+                if okStep == false then log("Error: " .. tostring(err)) end
+            end, 0.3)
+            if not state and statusText then statusText:Set("Stopped") end
+        end,
+    })
+
+    statusText = TabEvent:CreateText({ name = "Bamboo Hat Kim Status", text = "Stopped" })
+    infoText = TabEvent:CreateText({ name = "Bamboo Hat Kim Info", text = "-" })
+end
+buildBambooFarm()
 
 TabEvent:CreateSection({ name = "One For All" })
 
@@ -4364,7 +5011,7 @@ do
             local name = singleValue(selected)
             if not name then return end
             local okWrite = pcall(writefile, PIN_FILE, name == DEFAULT and "" or name)
-            if not okWrite then warn("[Fpoon] Your executor could not save the auto load choice") end
+            if not okWrite then warn("[CCC] Your executor could not save the auto load choice") end
         end,
     })
 
@@ -4380,7 +5027,7 @@ do
         task.wait(1) -- after Rayfield's own autoLoad
         local name = readPin()
         local okLoad, err = pcall(function() window:Load(name) end)
-        if not okLoad then warn("[Fpoon] Failed to load config:", err) end
+        if not okLoad then warn("[CCC] Failed to load config:", err) end
     end)
 end
 
@@ -4395,6 +5042,8 @@ TabMisc:CreateButton({
         autofarmEnabled, autokillEnabled, PlayerLoopActive = false, false, false
         HS.on, HS.target, BF.on, BF.target = false, nil, false, nil
         HC.on, HC.target = false, nil
+        DIO.on, DIO.target = false, nil
+        BK.on, BK.target = false, nil
         JB.on, JB.target = false, nil
         Coord.owner = nil
         Guard.block, Guard.parry, Guard.combo, Guard.farm = false, false, false, nil
@@ -4430,4 +5079,4 @@ TabMisc:CreateButton({
 })
 
 --====== INIT ======--
-print("Fpoon 4.0 loaded successfully.")
+print("CCC loaded successfully.")
