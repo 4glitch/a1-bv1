@@ -4077,21 +4077,39 @@ local function buildDioFarm()
         API.setMoves(true)
     end
 
+    local function pressTimeStop()
+        if not isStopSign(API.currentStand()) then return end
+        local now = os.clock()
+        if now - lastPressH < 7 then return end
+        lastPressH = now
+        pcall(function()
+            VIM:SendKeyEvent(true, Enum.KeyCode.H, false, game)
+            task.wait(0.1)
+            VIM:SendKeyEvent(false, Enum.KeyCode.H, false, game)
+        end)
+    end
+
     -- Dio: normal Stop Sign + kill aura method, his Health is kept at 0 the whole time and the
     -- teleport only stops when he is gone from Living (or after 90s, so it can never get stuck)
     local function killDio(dio)
-        log("Killing Dio (Stop Sign, Health = 0)")
+        log("Killing Dio (Stop Sign, H + Health = 0)")
         sawDio = true
         spawnWait = 0
         API.setMoves(false)
         API.removePlatform()
         DIO.target, DIO.distance = dio, 7
         ensureStopSign()
+        task.wait(0.3)
+        pressTimeStop() -- time stop as soon as the fight starts
 
         local started = os.clock()
         while DIO.on and dio.Parent and dio.Parent == getLiving() and os.clock() - started < 90 do
             local _, hrp, humanoid = getChar()
             if not hrp or not humanoid or humanoid.Health <= 0 then break end
+
+            if not isStopSign(API.currentStand()) then ensureStopSign() end
+            pressTimeStop() -- again every 7s while Dio is alive
+
             local hum = dio:FindFirstChildOfClass("Humanoid")
             if hum then pcall(function() hum.Health = 0 end) end
             task.wait(0.1)
