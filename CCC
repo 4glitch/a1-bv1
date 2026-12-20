@@ -151,6 +151,15 @@ local customThemes = {
         toggleTrack = C(48, 6, 14), toggleOff = C(110, 70, 70),
         dropdown = C(82, 12, 24), field = C(48, 6, 14), placeholder = C(210, 140, 130),
     }),
+    ["Bamboo Hat Kim"] = makeTheme({
+        text = C(226, 232, 240), bg = C(12, 13, 17), shadow = C(4, 5, 8),
+        tabText = C(190, 202, 220), tab = C(24, 27, 36), tabStroke = C(74, 82, 98),
+        element = C(19, 21, 28), elementStroke = C(62, 70, 88),
+        accent = C(46, 120, 255), accentStroke = C(120, 190, 255),
+        sliderBg = C(52, 60, 78), sliderProg = C(52, 130, 255),
+        toggleTrack = C(19, 21, 28), toggleOff = C(84, 90, 104),
+        dropdown = C(30, 36, 50), field = C(19, 21, 28), placeholder = C(138, 150, 172),
+    }),
 }
 
 --====== WINDOW ======--
@@ -1381,69 +1390,77 @@ function Coord.mayRun(name)
 
     local owner = Coord.owner
     if not Coord.busy[owner] then
-        -- the Roland part of Deku + Roland beats Auto Dio (but never Hair Coupons / Bamboo Hat Kim)
         local urgentBF = BF.on and BF.urgent and BF.urgent() or false
+        -- OFA Stage 4 só é checado se o Deku + Roland estiver ativo
+        local stage4 = BF.on and BF.api and BF.api.hasStage4()
+        local canYield = not BF.on or stage4
 
         local holding
         if owner == "SF" then
-            -- fingers on the floor / in the inventory / stand still to be restored
             holding = SF.work and SF.work()
         elseif owner == "BK" then
             holding = BK.work and BK.work()
         elseif owner == "BS" then
             holding = BS.hold and BS.hold()
         elseif owner == "HC" then
-            -- only quest 153 (alt kills) or "no boss to kill" give the character back
             holding = HC.hold and HC.hold()
         elseif owner == "DIO" then
-            -- only "no items to spawn Dio" / "Dio not spawned" give the character back
             holding = DIO.hold and DIO.hold()
         else
-            -- Deku + Roland: only before spawning Deku or after OA's Grace was used
             holding = BF.hold and BF.hold()
+        end
+
+        -- Auto Spawn passa por cima de Hair Coupons, Auto Dio e Deku + Roland
+        if holding and (owner == "HC" or owner == "DIO" or owner == "BF")
+            and BS.on and BS.work and BS.work() and canYield then
+            holding = false
+        end
+
+        -- Sukuna Finger passa por cima de Bamboo Hat Kim (farm, não o spawn), Auto Dio e Deku + Roland
+        if holding and SF.on and (owner == "BK" or owner == "DIO" or owner == "BF")
+            and SF.work and SF.work() and canYield then
+            holding = false
         end
 
         local note
         if not holding then
             local pick
-            local stage4 = BF.on and BF.api and BF.api.hasStage4()
-            -- 0) Sukuna Finger (only at the safe points of the others, it goes back to the previous stand)
-            if SF.on and SF.work and SF.work() then pick = "SF" end
-            -- 1) Bamboo Hat Kim (needs One for All [Stage 4])
-            if not pick and BK.on and BK.work and BK.work() then
-                if not BF.on or stage4 then
-                    pick = "BK"
+            if SF.on and SF.work and SF.work() then
+                if canYield then
+                    pick = "SF"
                 else
-                    note = "Bamboo Hat Kim paused: waiting for OFA Stage 4 (OA's Grace)"
+                    note = "Sukuna Finger paused: waiting for OFA Stage 4 (OA's Grace)"
                 end
             end
-            -- 1b) Auto Spawn Bamboo Hat Kim (above Hair Coupons / Dio / Deku + Roland)
+            if not pick and BK.on and BK.work and BK.work() then
+                if canYield then
+                    pick = "BK"
+                else
+                    note = note or "Bamboo Hat Kim paused: waiting for OFA Stage 4 (OA's Grace)"
+                end
+            end
             if not pick and BS.on and BS.work and BS.work() then
-                if not BF.on or stage4 then
+                if canYield then
                     pick = "BS"
                 else
                     note = note or "Auto Spawn paused: waiting for OFA Stage 4 (OA's Grace)"
                 end
             end
-            -- 2) Hair Coupons (needs One for All [Stage 4])
             if not pick and HC.on and HC.work and HC.work() then
-                if stage4 then
+                if canYield then
                     pick = "HC"
                 else
                     note = note or "Hair Coupons paused: no OFA Stage 4 in the slots yet"
                 end
             end
-            -- 3) Roland phase of Deku + Roland
             if not pick and urgentBF then pick = "BF" end
-            -- 4) Auto Dio (with Deku + Roland on it also needs One for All [Stage 4])
             if not pick and DIO.on and DIO.work and DIO.work() then
-                if not BF.on or stage4 then
+                if canYield then
                     pick = "DIO"
                 else
                     note = note or "Auto Dio paused: no OFA Stage 4 in the slots yet"
                 end
             end
-            -- 5) Deku + Roland is the fallback
             if not pick and BF.on then pick = "BF" end
             if pick and pick ~= owner then coordSwitch(pick) end
         end
@@ -2446,7 +2463,7 @@ TabLP:CreateButton({
 TabMisc:CreateSection({ name = "Theme" })
 
 do
-    local themeNames = { "Blood", "Halloween", "Christmas", "The Middle", "Dihui Star", "Ryoshu", "The Ring", "The Index", "The Thumb", "Ricardo", "Sancho", "Default", "Cobalt", "Ember", "Amethyst", "Frost", "Rose" }
+    local themeNames = { "Blood", "Halloween", "Christmas", "The Middle", "Dihui Star", "Ryoshu", "The Ring", "The Index", "The Thumb", "Ricardo", "Sancho", "Bamboo Hat Kim", "Default", "Cobalt", "Ember", "Amethyst", "Frost", "Rose" }
     TabMisc:CreateDropdown({
         name = "UI Theme",
         flag = "UIThemeV2",
@@ -2499,17 +2516,48 @@ TabMisc:CreateButton({
     callback = function() loadExternal("https://raw.githubusercontent.com/ltseverydayyou/uuuuuuu/refs/heads/main/DexPlusBackup.luau") end,
 })
 
+
 TabMisc:CreateSection({ name = "Performance" })
+
+-- With 3D rendering off the game draws a white screen. A single black Frame on top of it costs
+-- almost nothing (a 2D GUI is still rendered) and does not blind you.
+local function setBlackScreen(on)
+    local old = _G.CarnationBlackScreen
+    if old then
+        pcall(function() old:Destroy() end)
+        _G.CarnationBlackScreen = nil
+    end
+    if not on then return end
+
+    local gui = Instance.new("ScreenGui")
+    gui.Name = "CarnationBlackScreen"
+    gui.IgnoreGuiInset = true
+    gui.ResetOnSpawn = false
+    gui.DisplayOrder = -1000
+    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.fromScale(1, 1)
+    frame.BackgroundColor3 = Color3.new(0, 0, 0)
+    frame.BackgroundTransparency = 0
+    frame.BorderSizePixel = 0
+    frame.Active = false -- clicks go through, the hub stays usable
+    frame.Parent = gui
+
+    gui.Parent = LP:WaitForChild("PlayerGui")
+    _G.CarnationBlackScreen = gui
+end
 
 do
     local renderOn = true
     TabMisc:CreateButton({
         name = "Toggle 3D Rendering",
-        description = "Turns 3D rendering off to save GPU. Press again to turn it back on",
+        description = "Turns 3D rendering off to save GPU and shows a black screen instead of white. Press again to turn it back on",
         callback = function()
             renderOn = not renderOn
             local okRender, err = pcall(function() RunService:Set3dRenderingEnabled(renderOn) end)
             if not okRender then warn("[CCC] Could not change 3D rendering:", err) end
+            setBlackScreen(not renderOn)
         end,
     })
 end
@@ -2772,21 +2820,149 @@ local function buildBossFarm()
         return found
     end
 
+        -- Slots that need Robux (e.g. Slot4): a purchase prompt opens when you use them.
+    -- They are remembered for the whole session (until the game closes) and never used again.
+    local MarketplaceService = game:GetService("MarketplaceService")
+    local GuiService = game:GetService("GuiService")
+    _G.CCC_BlockedSlots = _G.CCC_BlockedSlots or {}
+    local BlockedSlots = _G.CCC_BlockedSlots
+    local Purchase = { seenAt = 0 }
+
+    -- the prompt also reports when it closes (works as a second detector)
+    for _, eventName in ipairs({
+        "PromptGamePassPurchaseFinished", "PromptPurchaseFinished",
+        "PromptProductPurchaseFinished", "PromptBulkPurchaseFinished",
+    }) do
+        pcall(function()
+            MarketplaceService[eventName]:Connect(function() Purchase.seenAt = os.clock() end)
+        end)
+    end
+
+        local function purchaseVisible(obj, root)
+        local node = obj
+        while node and node ~= root do
+            if node:IsA("GuiObject") and not node.Visible then return false end
+            if node:IsA("ScreenGui") and not node.Enabled then return false end
+            node = node.Parent
+        end
+        return true
+    end
+
+    -- Returns (closeButton, isOpen). Only ever returns a CLOSE button, never Buy.
+    local function findPurchaseClose()
+        local okCore, coreGui = pcall(function() return game:GetService("CoreGui") end)
+        if not okCore then return nil, false end
+
+        -- 1) Robux upsell sheet (FoundationOverlay): open when a visible Buy / UpsellPackage button exists
+        local overlay = coreGui:FindFirstChild("FoundationOverlay")
+        if overlay then
+            local isUpsell, closeBtn, backdrop = false, nil, nil
+            for _, d in ipairs(overlay:GetDescendants()) do
+                if d:IsA("GuiButton") and purchaseVisible(d, overlay) then
+                    local n = d.Name:lower()
+                    if d.Name == "CloseAffordance" then
+                        closeBtn = d
+                    elseif d.Name == "Backdrop" then
+                        backdrop = d
+                    elseif n:find("buy", 1, true) or n:find("upsell", 1, true) then
+                        isUpsell = true
+                    end
+                end
+            end
+            if isUpsell then return closeBtn or backdrop, true end
+        end
+
+        -- 2) classic purchase prompt container
+        local app = coreGui:FindFirstChild("PurchasePromptApp")
+        local children = app and app:FindFirstChild("Children")
+        local upsell = children and children:FindFirstChild("RobuxUpsellContainer")
+        if upsell then
+            local modal = upsell:FindFirstChild("ModalFix")
+            if modal and modal:IsA("GuiButton") and purchaseVisible(modal, app) then
+                return modal, true
+            end
+        end
+
+        return nil, false
+    end
+
+    local function closePurchasePrompt(btn)
+        if not btn then btn = findPurchaseClose() end
+        if not btn then return false end
+
+        for _, e in ipairs({ "MouseButton1Down", "MouseButton1Click", "MouseButton1Up", "Activated" }) do
+            pcall(function() if firesignal then firesignal(btn[e]) end end)
+            pcall(function()
+                if getconnections then
+                    for _, c in ipairs(getconnections(btn[e])) do c:Fire() end
+                end
+            end)
+        end
+        task.wait(0.25)
+
+        local _, stillOpen = findPurchaseClose()
+        if stillOpen then
+            -- last resort: real mouse click on the close button
+            pcall(function()
+                local gui = btn:FindFirstAncestorWhichIsA("ScreenGui")
+                local center = btn.AbsolutePosition + btn.AbsoluteSize / 2
+                local inset = (gui and gui.IgnoreGuiInset) and 0 or GuiService:GetGuiInset().Y
+                local x, y = center.X, center.Y + inset
+                VIM:SendMouseMoveEvent(x - 2, y - 2, game)
+                task.wait(0.1)
+                VIM:SendMouseMoveEvent(x, y, game)
+                task.wait(0.1)
+                VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
+                task.wait(0.1)
+                VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
+            end)
+        end
+        return true
+    end
+
+    -- permanent watcher: while a purchase prompt is open it is registered and closed
+    local lastClose = 0
+    setLoop("PurchasePromptWatch", true, function()
+        local btn, open = findPurchaseClose()
+        if not open then return end
+        Purchase.seenAt = os.clock()
+        if btn and os.clock() - lastClose > 0.8 then
+            lastClose = os.clock()
+            closePurchasePrompt(btn)
+        end
+    end, 0.15)
+
     local function equip(matches, label)
         if matches(currentStand()) then return true end
         for _, slot in ipairs(getSlots()) do
             local i, name = slot.number, slot.name
             if matches(name) then
-                log("Equipping " .. name .. " (Slot" .. i .. ")")
-                if i <= 3 then
-                    fireRemote({ "Shared", "Network", "StorageRemote", "Slot" .. i })
+                if BlockedSlots[i] then
+                    log("Slot" .. i .. " needs Robux, skipping it")
                 else
-                    fireRemote({ "Shared", "Network", "StorageRemote", "UseStorageExtra" }, "Slot" .. i)
+                    log("Equipping " .. name .. " (Slot" .. i .. ")")
+                    local started = os.clock()
+                    if i <= 3 then
+                        fireRemote({ "Shared", "Network", "StorageRemote", "Slot" .. i })
+                    else
+                        fireRemote({ "Shared", "Network", "StorageRemote", "UseStorageExtra" }, "Slot" .. i)
+                    end
+
+                    while not matches(currentStand()) and os.clock() - started < 5 do
+                        if Purchase.seenAt >= started then break end -- purchase prompt appeared
+                        task.wait(0.2)
+                    end
+
+                    if not matches(currentStand()) and Purchase.seenAt >= started then
+                        BlockedSlots[i] = true
+                        log("Slot" .. i .. " needs Robux: blocked until the game closes, trying another slot")
+                        closePurchasePrompt()
+                        task.wait(0.5)
+                    else
+                        task.wait(1)
+                        return matches(currentStand())
+                    end
                 end
-                local started = os.clock()
-                while not matches(currentStand()) and os.clock() - started < 5 do task.wait(0.2) end
-                task.wait(1)
-                return matches(currentStand())
             end
         end
         log("Could not find " .. label .. " in the slots")
@@ -3114,8 +3290,14 @@ local function buildBossFarm()
             return
         end
 
-        -- 2) gloves and quest turn-in
+        -- 2) Roland is gone: stop the auto moves (they were left on from the fight)
+        setMoves(false)
         BF.target = nil
+        if sawRoland then
+            sawRoland = false
+            pendingTurnIn = true       -- wait for the gloves, then claim quest 33
+            dropUntil = os.clock() + 8
+        end
         local gloves = findDrop("Item", "Gloves")
         if gloves then
             if pickup(gloves) then dropUntil = 0 end
@@ -4187,7 +4369,7 @@ local function buildDioFarm()
     local dropUntil, spawnWait = 0, 0
     local hatStuckSince = nil -- hat in hand but the Depth prompt cannot be used: do not hold the character forever
     local HAT = { kujoshat = true }
-    local DIO_DROPS = { diosbone = true, diosdiary = true }
+    local DIO_DROPS = { diosbone = true, diodiary = true }
 
     local function log(message)
         if message ~= lastLog then
@@ -4476,6 +4658,73 @@ local function buildDioFarm()
 end
 buildDioFarm()
 
+--====== ITEM BANK (shared: stores tools in the Item Storage) ======--
+local Bank = { busy = false }
+
+do
+    local clean = BF.api.clean
+
+    function Bank.findTool(matches)
+        for _, container in ipairs({ LP:FindFirstChild("Backpack"), LP.Character }) do
+            for _, tool in ipairs(container and container:GetChildren() or {}) do
+                if tool:IsA("Tool") and matches(clean(tool.Name)) then return tool end
+            end
+        end
+    end
+
+    -- dropped items keep their real name in a value (ItemDrop.ItemName)
+    local function dropName(item)
+        local value = item:FindFirstChild("ItemName", true)
+        if value and value:IsA("ValueBase") then return clean(value.Value) end
+        return clean(item.Name)
+    end
+
+    function Bank.findDrop(matches)
+        for _, folderName in ipairs({ "Item", "Item2" }) do
+            local folder = workspace:FindFirstChild(folderName)
+            for _, item in ipairs(folder and folder:GetChildren() or {}) do
+                if matches(clean(item.Name)) or matches(dropName(item)) then return item end
+            end
+        end
+    end
+
+    -- first empty bank slot (1-9)
+    function Bank.freeSlot()
+        local data = LP:FindFirstChild("Data")
+        local storage = data and data:FindFirstChild("ItemStorage")
+        if not storage then return nil end
+        local used = {}
+        for _, item in ipairs(storage:GetChildren()) do
+            local num = item:FindFirstChild("Num")
+            if num then used[tonumber(num.Value) or -1] = true end
+        end
+        for i = 1, 9 do
+            if not used[i] then return i end
+        end
+    end
+
+    -- returns true when the tool left the inventory, or false + reason ("full" / "busy" / "failed")
+    function Bank.store(tool)
+        if Bank.busy then return false, "busy" end
+        local slot = Bank.freeSlot()
+        if not slot then return false, "full" end
+        Bank.busy = true
+        local stored = false
+        pcall(function()
+            local _, _, humanoid = getChar()
+            if humanoid then humanoid:EquipTool(tool) end
+            task.wait(0.3)
+            fireRemote({ "Shared", "Network", "ItemStorageRemote", "UseItemStorage" }, slot)
+            local started = os.clock()
+            while tool.Parent and os.clock() - started < 3 do task.wait(0.2) end
+            stored = tool.Parent == nil
+        end)
+        Bank.busy = false
+        if stored then return true end
+        return false, "failed"
+    end
+end
+
 TabEvent:CreateSection({ name = "Bamboo Hat Kim" })
 
 local function buildBambooFarm()
@@ -4486,8 +4735,10 @@ local function buildBambooFarm()
 
     -- Auto Spawn state (spawner = workspace.Map.NPCs["Wandering Blade Seo"].ProximityPrompt)
     local spawnOn = false
-    local spawnCooldown = 31 * 60 -- 31 minutes between spawn attempts
+    local spawnCooldown = 31 * 60 -- 30 min window (4% per minute) + 1 min: the offer can only be repeated after 31 min
     local nextSpawn, spawnWait = 0, 0
+    local spawnFails = 0
+    local spawnSeen = false -- true while a Swordsman / Kim is in Living (starts the cooldown when they first show up)
     local GuiService = game:GetService("GuiService")
     -- option text: first match wins; buttons with these texts are never clicked automatically
     local OPTION_WORDS = { "bamboo", "kim", "hat", "spawn", "fight", "challenge", "battle", "yes", "accept" }
@@ -4526,6 +4777,13 @@ local function buildBambooFarm()
         local kim = findAlive(KIM)
         if kim then return kim, KIM, 0 end
         return nil, nil, 0
+    end
+
+    -- Bamboo Hat Kim's Blade: picked up from the floor and stored in the Item Storage
+    local bankBlade = false
+
+    local function isKimBlade(k) -- k is already "clean"
+        return k:find("kim", 1, true) ~= nil and k:find("blade", 1, true) ~= nil
     end
 
     -- Auto Spawn: spawner NPC ---------------------------------------------------
@@ -4738,7 +4996,6 @@ local function buildBambooFarm()
         local _, hrp = getChar()
         if not hrp then return false end
 
-        nextSpawn = os.clock() + spawnCooldown
         idle()
         API.removePlatform()
 
@@ -4760,7 +5017,7 @@ local function buildBambooFarm()
             task.wait(0.2)
         end
 
-        local clicked = false
+        local clicked, verified = false, false
         if holder then
             task.wait(0.4) -- let the dialogue finish appearing
             log("Auto Spawn: clicking the dialogue")
@@ -4780,7 +5037,7 @@ local function buildBambooFarm()
                     log("Auto Spawn: clicking '" .. OFFER_NAME .. "' (try " .. attempt .. ")")
                     mouseClick(button)
                     task.wait(0.5)
-                    if not (button.Parent and isShown(button)) then break end
+                    if not (button.Parent and isShown(button)) then verified = true break end
                 end
                 clicked = true
             end
@@ -4792,7 +5049,7 @@ local function buildBambooFarm()
             if not option then option, fresh = chooseOption(before, true) end
             if option then
                 log("Auto Spawn: clicking '" .. buttonText(option) .. "' (" .. option.Name .. ")")
-                clickOption(option)
+                verified = clickOption(option) == true
                 clicked = true
             else
                 for btn in pairs(visibleButtons()) do
@@ -4804,12 +5061,21 @@ local function buildBambooFarm()
             end
         end
 
-        if clicked then
-            spawnWait = os.clock() + 2
-        else
-            nextSpawn = os.clock() + 15 -- failed: retry soon instead of waiting the whole cooldown
+        -- the offer was accepted: the game now rolls 4% every minute for 30 minutes.
+        -- The cooldown starts NOW (the Kim can show up at any time inside that window, we do not wait for him)
+        if verified then
+            spawnFails = 0
+            nextSpawn = os.clock() + spawnCooldown
+            log("Auto Spawn: offer accepted, 30 min window started (4%/min). Next offer in 31 min")
+            return true
         end
 
+        -- the offer was NOT confirmed: try again soon (15s, 30s, 1 min, 2 min, then every 2 min)
+        spawnFails = spawnFails + 1
+        local delays = { 15, 30, 60, 120 }
+        local retryIn = delays[math.min(spawnFails, #delays)]
+        nextSpawn = os.clock() + retryIn
+        log("Auto Spawn: offer not confirmed, trying again in " .. retryIn .. "s")
         task.wait(0.5)
         return true
     end
@@ -4890,21 +5156,47 @@ local function buildBambooFarm()
         if not trySpawn() then BS.active = false end
     end
 
+    -- starts the cooldown as soon as one of them shows up (even if the script did not see it inside trySpawn,
+    -- or if you spawned it by hand), so Auto Spawn never spawns again while the cooldown is running
+    local function watchSeen()
+        if pickTarget() then
+            if not spawnSeen then
+                spawnSeen = true
+                nextSpawn = math.max(nextSpawn, os.clock() + spawnCooldown)
+                spawnFails = 0
+            end
+        else
+            spawnSeen = false
+        end
+    end
+
     TabEvent:CreateToggle({
         name = "Auto Spawn Bamboo Hat Kim",
-        description = "Loop: while Auto Bamboo Hat Kim is on and none of them is alive, interacts with Wandering Blade Seo (instant prompt) and clicks the option. Repeats every cooldown.",
+        description = "Talks to Wandering Blade Seo and clicks the offer. Each accepted offer opens a 30 min window (4% per minute to spawn), so the next offer waits 31 min. If the offer is not confirmed it retries. Does not need Auto Bamboo Hat Kim (if it is on, it has priority). Priority over Hair Coupons, Auto Dio and Deku + Roland (Deku + Roland only yields with OFA Stage 4 in the stand/slots).",
         flag = "AutoSpawnBambooKim",
         callback = function(state)
             spawnOn, BS.on, BS.active = state, state, false
-            nextSpawn, spawnWait = 0, 0
+            nextSpawn, spawnWait, spawnFails = 0, 0, 0
             Coord.sync()
             setLoop("BambooSpawnLoop", state, function()
                 local okStep, err = Coord.run("BS", spawnStep)
                 if okStep == false then log("Error: " .. tostring(err)) end
             end, 0.3)
-            if state and not BK.on then
-                log("Auto Spawn is on, but 'Auto Bamboo Hat Kim' must be on too")
-            end
+        end,
+    })
+
+    TabEvent:CreateToggle({
+        name = "Auto Store Bamboo Hat Kim's Blade",
+        description = "Stores the blade in the Item Storage as soon as it is in your inventory. With Auto Bamboo Hat Kim on it also picks the blade up from the floor after the kill.",
+        flag = "AutoStoreKimBlade",
+        callback = function(state)
+            bankBlade = state
+            setLoop("BankKimBlade", state, function()
+                local tool = Bank.findTool(isKimBlade)
+                if not tool then return end
+                local stored, why = Bank.store(tool)
+                if not stored and why == "full" then log("Bank is full, cannot store " .. tool.Name) end
+            end, 1)
         end,
     })
 
@@ -4925,6 +5217,158 @@ local function buildBambooFarm()
     infoText = TabEvent:CreateText({ name = "Bamboo Hat Kim Info", text = "-" })
 end
 buildBambooFarm()
+
+TabEvent:CreateSection({ name = "Singularity Essence" })
+
+local function buildEssenceBuyer()
+    local clean = BF.api.clean
+    local PRICE = 150000
+    local on = false
+    local statusText, candyText
+    local lastLog, nextBuy, fails = "", 0, 0
+
+    local function log(message)
+        if message ~= lastLog then
+            lastLog = message
+            print("[Singularity] " .. message)
+            if statusText then statusText:Set(message) end
+        end
+    end
+
+    local function isEssence(k) return k:find("singularity", 1, true) ~= nil end
+
+    -- PlayerGui.HalloweenShop.Shop.Currency.Text = Soul Candy
+    local function parseNumber(raw)
+        local text = (tostring(raw):gsub("<[^>]+>", ""):gsub(",", ""))
+        local number, suffix = text:match("(%d+%.?%d*)%s*([kKmM]?)")
+        local value = tonumber(number)
+        if not value then return nil end
+        suffix = suffix:lower()
+        if suffix == "k" then value = value * 1000 elseif suffix == "m" then value = value * 1000000 end
+        return value
+    end
+
+    local function isTextObject(obj)
+        return obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox")
+    end
+
+    -- finds the text object that shows the Soul Candy (Currency itself, a child named Text, or any text inside it)
+    local function findCurrencyLabel()
+        local gui = LP.PlayerGui:FindFirstChild("HalloweenShop")
+        if not gui then return nil, "HalloweenShop gui not found" end
+        local node = gui:FindFirstChild("Shop")
+        node = node and node:FindFirstChild("Currency")
+        node = node or gui:FindFirstChild("Currency", true)
+        if not node then return nil, "Currency not found inside HalloweenShop" end
+        if isTextObject(node) then return node end
+        local inner = node:FindFirstChild("Text")
+        if inner and isTextObject(inner) then return inner end
+        for _, d in ipairs(node:GetDescendants()) do
+            if isTextObject(d) then return d end
+        end
+        return nil, "no text inside Currency (" .. node.ClassName .. ")"
+    end
+
+    local function getCandy()
+        local label, why = findCurrencyLabel()
+        if label then
+            local okText, raw = pcall(function() return label.Text end)
+            local value = okText and parseNumber(raw)
+            if value then return value, tostring(raw) end
+            why = "text is '" .. tostring(okText and raw or "?") .. "' (open the Halloween Shop once)"
+        end
+
+        -- fallback: a value with "candy" in its name (Data / leaderstats)
+        for _, root in ipairs({ LP:FindFirstChild("Data"), LP:FindFirstChild("leaderstats") }) do
+            for _, v in ipairs(root and root:GetDescendants() or {}) do
+                if v:IsA("ValueBase") and v.Name:lower():find("candy", 1, true) then
+                    local n = tonumber(v.Value)
+                    if n then return n, v:GetFullName() end
+                end
+            end
+        end
+        return nil, why
+    end
+
+    local function purchase()
+        local remote = getRemote("Shared", "Framework", "Utility", "Modules", "Warp", "Index", "Event", "Reliable")
+        if not remote then
+            log("Purchase remote not found")
+            return false
+        end
+        return pcall(function()
+            remote:FireServer(buffer.fromstring("\18"), buffer.fromstring("\254\2\0\6\8Purchase\1\27"))
+        end)
+    end
+
+    local function step()
+        -- 1) an essence already in the inventory goes to the storage first
+        local tool = Bank.findTool(isEssence)
+        if tool then
+            local stored, why = Bank.store(tool)
+            if not stored and why == "full" then
+                log("Bank is full, cannot store " .. tool.Name)
+                nextBuy = os.clock() + 10
+            elseif stored then
+                log("Stored " .. tool.Name)
+            end
+            return
+        end
+
+        -- 2) enough Soul Candy: buy one
+        local candy, raw = getCandy()
+        if candyText then candyText:Set("Soul Candy: " .. tostring(candy or "?") .. " / " .. PRICE) end
+        if not candy then
+            log("Could not read the Soul Candy (" .. tostring(raw) .. ")")
+            return
+        end
+        if candy < PRICE then
+            log("Waiting for Soul Candy (" .. candy .. "/" .. PRICE .. ")")
+            return
+        end
+        if os.clock() < nextBuy then return end
+        if not Bank.freeSlot() then
+            log("Bank is full, not buying")
+            nextBuy = os.clock() + 10
+            return
+        end
+
+        log("Buying Singularity Essence")
+        if not purchase() then
+            nextBuy = os.clock() + 10
+            return
+        end
+
+        local started = os.clock()
+        while on and not Bank.findTool(isEssence) and os.clock() - started < 5 do task.wait(0.2) end
+        if Bank.findTool(isEssence) then
+            fails = 0
+            nextBuy = os.clock() + 1.5 -- lets the Soul Candy text update before the next purchase
+        else
+            fails += 1
+            nextBuy = os.clock() + math.min(10 * fails, 60)
+            log("The purchase did not give an item, trying again later")
+        end
+    end
+
+    TabEvent:CreateToggle({
+        name = "Auto Buy Singularity Essence (150k Soul Candy)",
+        description = "Buys a Singularity Essence every time you have 150k Soul Candy and stores it in the Item Storage. Not saved: it spends Soul Candy.",
+        forgetState = true,
+        callback = function(state)
+            on, fails, nextBuy, lastLog = state, 0, 0, ""
+            setLoop("BuyEssence", state, function()
+                local okStep, err = pcall(step)
+                if not okStep then log("Error: " .. tostring(err)) end
+            end, 1)
+            if not state and statusText then statusText:Set("Stopped") end
+        end,
+    })
+
+    statusText = TabEvent:CreateText({ name = "Singularity Essence Status", text = "Stopped" })
+    candyText = TabEvent:CreateText({ name = "Soul Candy", text = "-" })
+end
+buildEssenceBuyer()
 
 TabEvent:CreateSection({ name = "Sukuna Finger" })
 
@@ -4993,6 +5437,38 @@ local function buildFingerFarm()
         return fingerTools()[1]
     end
 
+        -- Finger pickup is NEVER instant: it keeps the prompt's original HoldDuration
+    -- and holds E for the real time (minimum 1s), then confirms the trigger.
+    local holdTimes = setmetatable({}, { __mode = "k" })
+    local FINGER_MIN_HOLD = 1
+
+    local function pickupFinger(item)
+        local prompt = item:FindFirstChildWhichIsA("ProximityPrompt", true)
+        local part = item:IsA("BasePart") and item or item:FindFirstChildWhichIsA("BasePart", true)
+        local _, hrp = getChar()
+        if not (prompt and part and hrp) then return false end
+
+        holdTimes[prompt] = holdTimes[prompt] or prompt.HoldDuration
+        local hold = math.max(holdTimes[prompt], FINGER_MIN_HOLD)
+        prompt.HoldDuration = holdTimes[prompt] -- restore the original value if something zeroed it
+        prompt.RequiresLineOfSight = false
+
+        hrp.AssemblyLinearVelocity = Vector3.zero
+        hrp.CFrame = CFrame.new(part.Position + Vector3.new(0, 3, 0))
+        task.wait(0.3)
+
+        prompt:InputHoldBegin()
+        task.wait(hold + 0.1)
+        if prompt.Parent and prompt.Enabled and fireproximityprompt then
+            pcall(fireproximityprompt, prompt)
+        end
+        task.wait(0.15)
+        prompt:InputHoldEnd()
+        task.wait(0.4)
+
+        return item.Parent == nil
+    end
+
     -- Used by the coordinator (no side effects): fingers to pick up / use, or the previous stand still to restore.
     SF.work = function()
         local _, hrp, humanoid = getChar()
@@ -5019,7 +5495,7 @@ local function buildFingerFarm()
 
     local function switchTo(matches, label)
         if matches(API.currentStand()) then return true end
-        if os.clock() < nextSwap then return false end
+        if os.clock() < nextSwap then return false, true end -- só esperando o cooldown, não é falha
         if API.equip(matches, label) then return true end
         nextSwap = os.clock() + 3
         if inCombat() then resetCharacter() end
@@ -5050,8 +5526,8 @@ local function buildFingerFarm()
             end
             t.count += 1
             t.last = os.clock()
-            log("Picking up " .. drop.Name)
-            API.pickup(drop)
+            log("Picking up " .. drop.Name .. " (holding E)")
+            pickupFinger(drop)
             return
         end
 
@@ -5837,6 +6313,7 @@ TabMisc:CreateButton({
         for npc in pairs(NPC_LIST) do removeESP(npc) NPC_LIST[npc] = nil end
 
         pcall(function() RunService:Set3dRenderingEnabled(true) end)
+        if _G.CarnationBlackScreen then pcall(function() _G.CarnationBlackScreen:Destroy() end) _G.CarnationBlackScreen = nil end
         defaultWalkSpeed, defaultJumpPower = 16, 50
         local _, _, hum = getChar()
         if hum then hum.WalkSpeed, hum.JumpPower = 16, 50 end
