@@ -213,6 +213,10 @@ local selectedDeathAnimValue = "Cash"
 
 local defaultWalkSpeed, defaultJumpPower = 16, 50
 
+-- RoninAwak: while Q / G are pending, M1 and the Auto Moves keys wait
+local Ronin = { on = false, pending = false }
+function Ronin.hold() return Ronin.pending end
+
 -- Forward declarations (UI handles)
 local livingDropdown, npcDropdown, areaDropdown, playerDropdown
 local farmStatus, killStatus
@@ -236,7 +240,7 @@ local CURSE_NPCS = {
     "Spider Curse", "Contorted Curse", "Glutton Curse", "Mosquito Curse",
 }
 -- Lei Heng is "The Capo" inside Living, so the list uses the Living name
-local BOSSES_NPCS = { "Jotaro Kujo", "Dio", "Chariot Requiem", "Deku", "Roland", "Toji", "The Capo", "Choso", "Ricardo", "Mimicry + Red Mist" }
+local BOSSES_NPCS = { "Jotaro Kujo", "Dio", "Chariot Requiem", "Deku", "Roland", "Toji", "The Capo", "Choso", "Ricardo", "Mimicry", "The Red Mist" }
 local OTHERS_NPCS = { "Thug", "Bandit", "Monkey", "John Zen'in" }
 
 local keyMap = {
@@ -426,6 +430,7 @@ do
 end
 
 local function pressM1Remote()
+    if Ronin.hold() then return end
     -- 1) packets captured from your own real M1 click always win
     local fired = false
     for _, pk in ipairs(M1Learn.packets) do
@@ -1217,6 +1222,7 @@ local function m1Resolve(force)
 end
 
 local function m1FireSpecific()
+    if Ronin.hold() then return end
     m1Resolve()
     if #M1.targets == 0 then
         if not M1.warned then
@@ -2110,6 +2116,12 @@ local function combatHas(name)
     return table.find(combat.selected, name) ~= nil
 end
 
+
+local function moveKeyList()
+    if Ronin.hold() then return {} end
+    return selectedKeys
+end
+
 local function applyCombat()
     local m1On = combat.on and combatHas("Auto M1")
     local movesOn = combat.on and combatHas("AutoMoves")
@@ -2125,8 +2137,8 @@ local function applyCombat()
     end, function() return M1.delay end)
 
     setLoop("AutoMoves", movesOn, function()
-        for _, keyName in ipairs(selectedKeys) do
-            local key = keyMap[keyName]
+        for _, keyName in ipairs(moveKeyList()) do
+            local key = (not Ronin.hold()) and keyMap[keyName]
             if key then
                 VIM:SendKeyEvent(true, key, false, game)
                 task.wait(delayBetweenKeys)
@@ -2145,8 +2157,8 @@ end, function() return M1.delay end)
 
 setLoop("PresetMoves", true, function()
     if not (TP.preset and combatHas("AutoMoves")) then return end
-    for _, keyName in ipairs(selectedKeys) do
-        local key = keyMap[keyName]
+    for _, keyName in ipairs(moveKeyList()) do
+        local key = (not Ronin.hold()) and keyMap[keyName]
         if key and TP.preset then
             VIM:SendKeyEvent(true, key, false, game)
             task.wait(delayBetweenKeys)
@@ -2425,18 +2437,44 @@ TabLP:CreateButton({
 })
 
 do
-    TabLP:CreateButton({
-        name = "Anti-AFK",
-        callback = function()
-            if _G.FpoonAntiAFK then return end
+    local afkStatus = TabLP:CreateText({ name = "Anti-AFK Status", text = "Off" })
+    local prevented = 0
+
+    local function setAfk(state)
+        if state then
+            if _G.FpoonAntiAFK then
+                afkStatus:Set("Active")
+                return
+            end
             local VirtualUser = game:GetService("VirtualUser")
+            prevented = 0
             _G.FpoonAntiAFK = LP.Idled:Connect(function()
                 VirtualUser:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
                 task.wait(1)
                 VirtualUser:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+                prevented += 1
+                afkStatus:Set("Active | AFK prevented " .. prevented .. "x (last: " .. os.date("%H:%M:%S") .. ")")
             end)
-        end,
+            afkStatus:Set("Active | waiting for the idle check")
+        else
+            if _G.FpoonAntiAFK then
+                _G.FpoonAntiAFK:Disconnect()
+                _G.FpoonAntiAFK = nil
+            end
+            afkStatus:Set("Off")
+        end
+    end
+
+    local afkToggle = TabLP:CreateToggle({
+        name = "Anti-AFK",
+        description = "Prevents the idle kick. Turns on by itself when the script runs. The status below shows when it triggered",
+        forgetState = true, -- not saved: it always starts ON, even if you turned it off last time
+        callback = setAfk,
     })
+
+    -- starts active as soon as the script runs
+    setAfk(true)
+    pcall(function() afkToggle:Set(true, true) end) -- shows the toggle as ON without calling the callback again
 end
 
 TabLP:CreateButton({
@@ -2634,6 +2672,191 @@ TabEvent:CreateToggle({
         end, 0.5)
     end,
 })
+
+-- RoninAwak: kills the character whenever CDValues has Q_Cooldown but NOT BinahAwaken,
+-- and only while the current StandName contains "ronin".
+-- Also presses Q first (before any attack) and G the instant its cooldown ends.
+do
+    local attempt = 0
+
+    local function myCharacters()
+        local list = {}
+        local living = getLiving()
+        local a = living and living:FindFirstChild(LP.Name)
+        local b = LP.Character
+        if a then table.insert(list, a) end
+        if b and b ~= a then table.insert(list, b) end
+        return list
+    end
+
+    local function hasRoninStand()
+        local data = LP:FindFirstChild("Data")
+        local value = data and data:FindFirstChild("StandName")
+        if not value then return false end
+        local name = tostring(value.Value):lower():gsub("[^%w]", "")
+        return name:find("ronin", 1, true) ~= nil
+    end
+
+    Ronin.hasStand = hasRoninStand
+
+    -- Q / G scheduler ----------------------------------------------------------
+    local RETRY = 0.12
+    local qState = { since = nil, blockedUntil = 0, lastPress = 0 }
+    local gState = { since = nil, blockedUntil = 0, lastPress = 0 }
+
+    local function tap(keyCode)
+        VIM:SendKeyEvent(true, keyCode, false, game)
+        task.delay(0.04, function() VIM:SendKeyEvent(false, keyCode, false, game) end)
+    end
+
+    local function myCDValues()
+        for _, char in ipairs(myCharacters()) do
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local cd = char:FindFirstChild("CDValues")
+            if hum and cd and hum.Health > 0 then return cd end
+        end
+    end
+
+    -- true while the key is pending: it is pressed again every RETRY seconds until its cooldown shows up
+    local function want(state, cd, cdName, timeout, keyCode, now, skip)
+        if skip or cd:FindFirstChild(cdName) then
+            state.since = nil
+            return false
+        end
+        if now < state.blockedUntil then return false end
+        state.since = state.since or now
+        if now - state.since > timeout then
+            state.since = nil
+            state.blockedUntil = now + 1.5 -- the game is not accepting it (stun, locked...): let the farm run
+            return false
+        end
+        if now - state.lastPress >= RETRY then
+            state.lastPress = now
+            tap(keyCode)
+        end
+        return true
+    end
+
+    local function roninKeys()
+        local pending = false
+        local inCombat = TP.hasTarget or (combat.on and (combatHas("AutoMoves") or combatHas("Auto M1")))
+        if Ronin.on and inCombat and hasRoninStand() then
+            local cd = myCDValues()
+            if cd then
+                local now = os.clock()
+                -- Q first (skipped while a BinahAwaken is already active)
+                local q = want(qState, cd, "Q_Cooldown", 2.5, Enum.KeyCode.Q, now, cd:FindFirstChild("BinahAwaken") ~= nil)
+                local g = false
+                if not q then
+                    g = want(gState, cd, "G_Cooldown", 2, Enum.KeyCode.G, now, false)
+                end
+                pending = q or g
+            end
+        end
+        Ronin.pending = pending
+    end
+
+    -- kill logic -----------------------------------------------------------------
+    local METHODS = {
+        function(char, hum) hum.Health = 0 end,
+        function(char, hum) hum.MaxHealth = 0 hum:TakeDamage(math.huge) hum.Health = 0 end,
+        function(char, hum) hum:ChangeState(Enum.HumanoidStateType.Dead) end,
+        function(char, hum) char:BreakJoints() end,
+        function(char, hum)
+            local neck = char:FindFirstChild("Neck", true)
+            if neck then neck:Destroy() end
+            local head = char:FindFirstChild("Head")
+            if head then head:Destroy() end
+        end,
+        function(char, hum)
+            local root = char:FindFirstChild("HumanoidRootPart")
+            if root then
+                root.AssemblyLinearVelocity = Vector3.zero
+                root.CFrame = CFrame.new(root.Position.X, workspace.FallenPartsDestroyHeight - 100, root.Position.Z)
+            end
+        end,
+    }
+
+    -- Q_Cooldown + no BinahAwaken -> kill
+    -- Q_Cooldown + BinahAwaken = 75 -> kill (the wrong one). BinahAwaken = 40 is the real awakening: keep it
+    local function findTarget()
+        for _, char in ipairs(myCharacters()) do
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local cdValues = char:FindFirstChild("CDValues")
+            if hum and cdValues and hum.Health > 0 and cdValues:FindFirstChild("Q_Cooldown") then
+                local binah = cdValues:FindFirstChild("BinahAwaken")
+                if not binah then
+                    return char, hum
+                end
+
+                local value
+                if binah:IsA("ValueBase") then
+                    value = tonumber(binah.Value)
+                else
+                    value = tonumber(binah:GetAttribute("Value"))
+                end
+                if value == 75 then
+                    return char, hum
+                end
+            end
+        end
+    end
+
+    local function isDead(char, hum)
+        return not char.Parent or not hum.Parent or hum.Health <= 0
+    end
+
+    TabEvent:CreateToggle({
+        name = "RoninAwak",
+        description = "Presses Q before any attack and G the moment its cooldown ends (retrying until it goes through). Kills you when CDValues has Q_Cooldown without BinahAwaken. Only works while your StandName has Ronin in it",
+        flag = "RoninAwak",
+        callback = function(state)
+            attempt = 0
+            Ronin.on = state
+            Ronin.pending = false
+            table.clear(qState) qState.blockedUntil, qState.lastPress = 0, 0
+            table.clear(gState) gState.blockedUntil, gState.lastPress = 0, 0
+
+            setLoop("RoninKeys", state, roninKeys, 0) -- every frame
+
+            setLoop("RoninAwak", state, function()
+                if not hasRoninStand() then
+                    attempt = 0
+                    return
+                end
+
+                local char, hum = findTarget()
+                if not char then
+                    attempt = 0
+                    return
+                end
+
+                attempt += 1
+                local method = METHODS[((attempt - 1) % #METHODS) + 1]
+
+                for _, d in ipairs(char:GetDescendants()) do
+                    if d:IsA("ForceField") then pcall(function() d:Destroy() end) end
+                end
+
+                for _, c in ipairs(myCharacters()) do
+                    local h = c:FindFirstChildOfClass("Humanoid")
+                    if h then pcall(method, c, h) end
+                end
+
+                local started = os.clock()
+                while os.clock() - started < 1.2 do
+                    if isDead(char, hum) then break end
+                    task.wait(0.1)
+                end
+
+                if isDead(char, hum) then
+                    attempt = 0
+                    task.wait(3) -- gives the new character time to spawn
+                end
+            end, 0.1)
+        end,
+    })
+end
 
 TabEvent:CreateSection({ name = "Auto Stand" })
 
@@ -3108,8 +3331,8 @@ local function buildBossFarm()
 
         setLoop("BossMoves", state, function()
             if not combatHas("AutoMoves") then return end
-            for _, keyName in ipairs(selectedKeys) do
-                local key = keyMap[keyName]
+            for _, keyName in ipairs(moveKeyList()) do
+                local key = (not Ronin.hold()) and keyMap[keyName]
                 if key and movesOn then
                     VIM:SendKeyEvent(true, key, false, game)
                     task.wait(delayBetweenKeys)
@@ -3537,8 +3760,8 @@ local function buildSwordFarm()
             if M1.mode ~= "Generic only" then m1FireSpecific() end
         end, function() return M1.delay end)
         setLoop("SwordMoves", state, function()
-            for _, keyName in ipairs(selectedKeys) do
-                local key = keyMap[keyName]
+            for _, keyName in ipairs(moveKeyList()) do
+                local key = (not Ronin.hold()) and keyMap[keyName]
                 if key and attacking then
                     VIM:SendKeyEvent(true, key, false, game)
                     task.wait(delayBetweenKeys)
@@ -5297,7 +5520,7 @@ local function buildEssenceBuyer()
             return false
         end
         return pcall(function()
-            remote:FireServer(buffer.fromstring("\18"), buffer.fromstring("\254\2\0\6\8Purchase\1\27"))
+            remote:FireServer(buffer.fromstring("\19"), buffer.fromstring("\254\2\0\6\8Purchase\1\27"))
         end)
     end
 
